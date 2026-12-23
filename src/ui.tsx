@@ -8,6 +8,7 @@ import {
   type Frame,
   type Product,
 } from './collection'
+import { availableSizes } from './shopify/map'
 import { useI18n } from './utils/i18n'
 
 export const ASSET_BASE =
@@ -82,23 +83,50 @@ export function Wordmark() {
   return <img className="wordmark" src="/nerve.svg" alt="NERVE" width="1120" height="200" />
 }
 
-export function Flat({ p, lazy = false }: { p: Product; lazy?: boolean }) {
+export function ProductShot({
+  p,
+  index = 0,
+  lazy = false,
+  eager = false,
+  className,
+}: {
+  p: Product
+  index?: number
+  lazy?: boolean
+  eager?: boolean
+  className?: string
+}) {
   const { lang } = useI18n()
   const [failed, setFailed] = useState(false)
-  if (failed) return <Photo frame={p.frame} sizes="50vw" />
+  const image = p.images[index] ?? p.images[0]
+  const [fallbackWidth, fallbackHeight] = photos.sol
+  if (!image || failed) {
+    return (
+      <span
+        className={'product-no-image' + (className ? ' ' + className : '')}
+        role="img"
+        aria-label={productColor(p, lang) + ' ' + productName(p, lang)}
+      >
+        <img src="/mark.svg" alt="" width="44" height="40" />
+      </span>
+    )
+  }
   return (
     <img
-      className="flat"
-      loading={lazy ? 'lazy' : 'eager'}
+      className={className ?? 'flat'}
+      loading={eager ? 'eager' : lazy ? 'lazy' : 'eager'}
       onError={() => setFailed(true)}
-      src={ASSET_BASE + p.id + '.webp'}
-      width="624"
-      height="624"
-      alt={productColor(p, lang) + ' ' + productName(p, lang)}
-      crossOrigin="anonymous"
+      src={image.url}
+      width={image.width ?? fallbackWidth}
+      height={image.height ?? fallbackHeight}
+      alt={image.altText || productColor(p, lang) + ' ' + productName(p, lang)}
       draggable="false"
     />
   )
+}
+
+export function Flat({ p, lazy = false }: { p: Product; lazy?: boolean }) {
+  return <ProductShot p={p} lazy={lazy} />
 }
 
 export function Card({
@@ -114,9 +142,12 @@ export function Card({
 }) {
   const { lang, t } = useI18n()
   const [slide, setSlide] = useState<'studio' | 'model' | null>(null)
-  const showingModel = slide ? slide === 'model' : viewMode === 'model'
-  const soldOut = p.stock === 0
+  const hasSecondImage = p.images.length > 1
+  const showingModel = hasSecondImage && (slide ? slide === 'model' : viewMode === 'model')
+  const sizes = availableSizes(p)
+  const soldOut = p.stock === 0 || !p.availableForSale || sizes.length === 0
   const lowStock = p.stock > 0 && p.stock <= 5
+  const compareAt = p.compareAtPrice && p.compareAtPrice > p.price ? p.compareAtPrice : null
 
   function toggleSlide(e: React.MouseEvent) {
     e.preventDefault()
@@ -133,16 +164,16 @@ export function Card({
       }
     >
       <div className="card-media">
-        <Link to={'/product/' + p.id} className="swapper" aria-label={productName(p, lang)}>
+        <Link to={'/product/' + p.handle} className="swapper" aria-label={productName(p, lang)}>
           {showingModel ? (
             <>
-              <Photo frame={p.frame} sizes="(max-width: 740px) 48vw, 26vw" />
-              <Flat p={p} lazy />
+              <ProductShot p={p} index={1} lazy />
+              <ProductShot p={p} index={0} lazy />
             </>
           ) : (
             <>
-              <Flat p={p} lazy />
-              <Photo frame={p.frame} sizes="(max-width: 740px) 48vw, 26vw" />
+              <ProductShot p={p} index={0} lazy />
+              {hasSecondImage && <ProductShot p={p} index={1} lazy />}
             </>
           )}
         </Link>
@@ -154,34 +185,38 @@ export function Card({
           </span>
         )}
 
-        <div className="card-arrows" aria-label={t('Switch photo view', 'تبديل زاوية الصورة')}>
-          <button
-            type="button"
-            className="card-arrow"
-            aria-label={t('Previous view', 'الصورة السابقة')}
-            onClick={toggleSlide}
-          >
-            <Icon name="left" stroke={2} />
-          </button>
-          <button
-            type="button"
-            className="card-arrow"
-            aria-label={t('Next view', 'الصورة التالية')}
-            onClick={toggleSlide}
-          >
-            <Icon name="right" stroke={2} />
-          </button>
-        </div>
+        {hasSecondImage && (
+          <>
+            <div className="card-arrows" aria-label={t('Switch photo view', 'تبديل زاوية الصورة')}>
+              <button
+                type="button"
+                className="card-arrow"
+                aria-label={t('Previous view', 'الصورة السابقة')}
+                onClick={toggleSlide}
+              >
+                <Icon name="left" stroke={2} />
+              </button>
+              <button
+                type="button"
+                className="card-arrow"
+                aria-label={t('Next view', 'الصورة التالية')}
+                onClick={toggleSlide}
+              >
+                <Icon name="right" stroke={2} />
+              </button>
+            </div>
 
-        <div className="card-dots" aria-hidden="true">
-          <i className={!showingModel ? 'active' : undefined} />
-          <i className={showingModel ? 'active' : undefined} />
-        </div>
+            <div className="card-dots" aria-hidden="true">
+              <i className={!showingModel ? 'active' : undefined} />
+              <i className={showingModel ? 'active' : undefined} />
+            </div>
+          </>
+        )}
 
         <div className="card-actions">
-          {!soldOut && onQuickAdd && p.sizes.length > 1 && (
+          {!soldOut && onQuickAdd && sizes.length > 1 && (
             <div className="quick-sizes" role="group" aria-label={t('Quick add size', 'إضافة سريعة للمقاس')}>
-              {p.sizes.map((s) => (
+              {sizes.map((s) => (
                 <button
                   key={s}
                   type="button"
@@ -225,9 +260,12 @@ export function Card({
         </div>
       </div>
 
-      <Link to={'/product/' + p.id} className="card-caption">
+      <Link to={'/product/' + p.handle} className="card-caption">
         <span className="card-title">{productName(p, lang)}</span>
-        <span className="card-price tabular">{money(p.price, lang)}</span>
+        <span className="card-price tabular">
+          {money(p.price, lang)}
+          {compareAt && <s className="card-compare">{money(compareAt, lang)}</s>}
+        </span>
         <span className="muted card-color">{productColor(p, lang)}</span>
       </Link>
     </article>
