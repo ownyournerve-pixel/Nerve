@@ -123,10 +123,15 @@ export function FitBuilder() {
         </div>
         <div className="empty">
           <p>
-            {t(
-              'The Fit Room opens as soon as products are live in Shopify.',
-              'غرفة التنسيق تفتح أول ما المنتجات تكون متاحة في Shopify.',
-            )}
+            {products.length === 0
+              ? t(
+                  'No products are published to the Shopify Headless channel yet. Publish your products to the Headless channel to show them in the Fit Room.',
+                  'مفيش منتجات منشورة على قناة Headless في Shopify لسه. انشر المنتجات على قناة Headless عشان تظهر في غرفة التنسيق.',
+                )
+              : t(
+                  'The Fit Room opens as soon as products are live in Shopify.',
+                  'غرفة التنسيق تفتح أول ما المنتجات تكون متاحة في Shopify.',
+                )}
           </p>
           <Link className="underline" to="/shop">
             {t('Browse the shop', 'تصفح المتجر')}
@@ -443,7 +448,7 @@ export function FitBuilder() {
           </div>
         </section>
 
-        {/* Right: Unified Silhouette Stack, Palette, and 1-Click Add */}
+        {/* Right: Unified Silhouette Stack, Palette & 1-Click Add */}
         <aside className="fit-summary">
           <div className="fit-stack-preview" aria-label={t('Complete outfit preview', 'معاينة الطقم كامل')}>
             <div className="fit-stack-main">
