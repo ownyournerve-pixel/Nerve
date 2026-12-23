@@ -67,6 +67,7 @@ This phase replaces the local preview commerce with the real Shopify Storefront 
 - `src/store.tsx` — Shop, Product page, Checkout page.
 - `src/collection.ts` — shared `Product` type and editorial data only (no sample products).
 - `src/ui.tsx` — product images now use Shopify product images with a neutral NERVE placeholder when an image is missing.
+- `src/shopify.css` — setup state, loading spinner, checkout and placeholder styles.
 - `scripts/check-shopify.mjs` — env validation + one Storefront query.
 - `vercel.json` — SPA fallback.
 
@@ -118,7 +119,7 @@ Observed runs in this phase:
 
 - `npx tsc --noEmit` (`npm run lint`) — passed, exit `0`.
 - `npm run build` (`tsc --noEmit && vite build`) — passed, exit `0` (509 modules transformed; Vite reports the existing chunk-size warning for the single JS bundle).
-- `npm test` (`node --test src/utils/egypt.test.ts`) — passed, 3 tests (formatEGP EN/AR, invalid value sanity, recommendSize).
+- `npm test` (`node --test src/utils/egypt.test.ts`) — passed, 3 tests (formatEGP EN/AR, invalid value safety, recommendSize).
 - `npm run check:shopify` without env vars — failed clearly as expected (exit `1`), no results invented.
 - Browser check with headless Chromium against the dev server (`127.0.0.1:3000`), routes `/`, `/shop`, `/shop/hoodies`, `/product/gust`, `/wardrobe`, `/lookbook`, `/about`, `/checkout`, each in EN and AR at 390px and 1440px:
   - EN pages have `lang="en"` and `dir="ltr"`; AR pages have `lang="ar"` and `dir="rtl"`; language toggle switches both and stores the language.
@@ -136,7 +137,7 @@ Real Shopify calls could **not** be tested in this phase because no store domain
 Still unverified against a live store:
 - That the product/collection queries and Cart mutations validate against the live 2026-10 schema and the store's granted scopes.
 - Real product data mapping (options, images, compare-at prices, handles, EGP presentment prices, category/collection matching).
-- Creating a cart, reloading it from `localStorage`, creating/updating/removing lines, and exact subtotal/total values from Shopify.
+- Creating a cart, reloading it from `localStorage`, adding/updating/removing lines, and exact subtotal/total values from Shopify.
 - That `cart.checkoutUrl` opens the hosted Shopify checkout with card / InstaPay / COD options and Egypt shipping rates.
 - Error responses from a real store with wrong or revoked tokens.
 
