@@ -7,7 +7,9 @@
     "dev": "vite --port=3000 --host=0.0.0.0",
     "build": "tsc --noEmit && vite build",
     "lint": "tsc --noEmit",
-    "preview": "vite preview"
+    "preview": "vite preview",
+    "check:shopify": "node scripts/check-shopify.mjs",
+    "test": "node --test src/utils/egypt.test.ts"
   },
   "dependencies": {
     "framer-motion": "^15.0.2",
