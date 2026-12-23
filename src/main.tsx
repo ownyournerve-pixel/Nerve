@@ -4,6 +4,7 @@ import {
   useContext,
   useEffect,
   useLayoutEffect,
+  useMemo,
   useRef,
   useState,
   type ReactNode,
@@ -12,50 +13,54 @@ import { createRoot } from 'react-dom/client'
 import { MotionConfig, motion } from 'framer-motion'
 import { BrowserRouter, Link, Route, Routes, useLocation } from 'react-router-dom'
 import { About } from './about'
-import {
-  categories,
-  money,
-  pieces,
-  productColor,
-  productName,
-  searchPieces,
-  type Product,
-} from './collection'
+import { categories, money, productName, type Product } from './collection'
 import { CommunityModal } from './components/CommunityModal'
 import { FitBuilder } from './components/FitBuilder'
 import { ScrollProgressBar, ToastBanner, type ToastState } from './components/MotionFX'
 import { QuickViewModal } from './components/QuickViewModal'
+import { CatalogState, ShopifySetupNotice } from './components/ShopifySetup'
 import { Home, Lookbook } from './editorial'
 import { useDrawerMotion, useStorefrontMotion } from './motion'
-import { Checkout, ProductPage, Shop } from './store'
 import {
-  EGYPT_GOVERNORATES,
-  FLAT_SHIPPING_FEE,
-  FREE_SHIPPING_THRESHOLD,
-  applyPromoCode,
-  calculateOrderTotals,
-} from './utils/egypt'
+  addCartLines,
+  createCart,
+  fetchCart,
+  isMissingCartError,
+  mapCart,
+  removeCartLines,
+  updateCartLines,
+  type BagLine,
+} from './shopify/cart'
+import { ShopifyCatalogProvider, useCatalog } from './shopify/catalog'
+import { errorMessage } from './shopify/client'
+import { isShopifyConfigured } from './shopify/config'
+import { availableSizes, findVariant, variantForSize } from './shopify/map'
+import type { ShopifyCart } from './shopify/types'
+import { Checkout, ProductPage, Shop } from './store'
 import { LanguageProvider, useI18n } from './utils/i18n'
 import './styles.css'
 import './editorial.css'
+import './shopify.css'
 import { Flat, Icon, Wordmark } from './ui'
 
-type Line = { product: Product; size: string; qty: number }
 type DrawerName = 'menu' | 'shop' | 'search' | 'bag' | 'shipping' | 'sizes' | null
+type CartStatus = 'unconfigured' | 'loading' | 'ready' | 'error'
 
 type StoreCtx = {
   open: (d: DrawerName) => void
-  add: (p: Product, size: string) => void
+  add: (p: Product, size: string, color?: string) => void
   addMany: (items: { product: Product; size: string }[], label?: string) => void
-  clear: () => void
-  lines: Line[]
+  changeLine: (lineId: string, qty: number) => void
+  refreshCart: () => void
+  lines: BagLine[]
+  cartStatus: CartStatus
+  cartBusy: boolean
+  cartError: string | null
+  subtotal: number
   total: number
-  promoCode: string
-  setPromoCode: (code: string) => void
-  governorate: string
-  setGovernorate: (code: string) => void
-  area: string
-  setArea: (area: string) => void
+  totalQuantity: number
+  discountCodes: string[]
+  checkoutUrl: string | null
   openQuickView: (p: Product) => void
   openCommunity: () => void
   showToast: (message: string, actionLabel?: string, onAction?: () => void) => void
@@ -65,47 +70,38 @@ const Store = createContext<StoreCtx>({
   open: () => {},
   add: () => {},
   addMany: () => {},
-  clear: () => {},
+  changeLine: () => {},
+  refreshCart: () => {},
   lines: [],
+  cartStatus: 'loading',
+  cartBusy: false,
+  cartError: null,
+  subtotal: 0,
   total: 0,
-  promoCode: '',
-  setPromoCode: () => {},
-  governorate: 'CAI',
-  setGovernorate: () => {},
-  area: '',
-  setArea: () => {},
+  totalQuantity: 0,
+  discountCodes: [],
+  checkoutUrl: null,
   openQuickView: () => {},
   openCommunity: () => {},
   showToast: () => {},
 })
 export const useStore = () => useContext(Store)
 
-const BAG_KEY = 'nerve.bag.v1'
-const PROMO_KEY = 'nerve.promo.v1'
-const GOV_KEY = 'nerve.gov.v1'
-const AREA_KEY = 'nerve.area.v1'
+const CART_KEY = 'nerve.shopify.cart.v1'
 
-function loadBag(): Line[] {
+function readCartId(): string | null {
   try {
-    const raw = JSON.parse(localStorage.getItem(BAG_KEY) || '[]')
-    if (!Array.isArray(raw)) return []
-    return raw.flatMap((entry) => {
-      const p = pieces.find((item) => item.id === entry?.id)
-      const qty = Number(entry?.qty)
-      if (!p || !p.sizes.includes(entry?.size) || !Number.isInteger(qty) || qty < 1) return []
-      return [{ product: p, size: entry.size, qty }]
-    })
+    return localStorage.getItem(CART_KEY)
   } catch {
-    return []
+    return null
   }
 }
 
-function loadStr(key: string, fallback: string) {
+function storeCartId(id: string | null) {
   try {
-    return localStorage.getItem(key) || fallback
-  } catch {
-    return fallback
-  }
+    if (id) localStorage.setItem(CART_KEY, id)
+    else localStorage.removeItem(CART_KEY)
+  } catch {}
 }
 
 function Drawer({
@@ -163,8 +159,14 @@ const searchSuggestions = [
 
 function Search({ close }: { close: () => void }) {
   const { lang, t } = useI18n()
+  const catalog = useCatalog()
   const [query, setQuery] = useState('')
-  const results = searchPieces(query)
+
+  if (catalog.status !== 'ready') return <CatalogState compact />
+
+  const results = catalog.search(query)
+  const shown = query ? results : results.slice(0, 6)
+
   return (
     <>
       <input
@@ -189,14 +191,17 @@ function Search({ close }: { close: () => void }) {
       <p className="muted" role="status">
         {query
           ? t(results.length + ' results', results.length + ' نتيجة')
-          : t('Popular Drop 01 pieces', 'أشهر قطع دروب 01')}
+          : t('Popular pieces', 'قطع مختارة')}
       </p>
-      {(query ? results : results.slice(0, 6)).map((p) => (
-        <Link key={p.id} to={'/product/' + p.id} className="line result" onClick={close}>
-          <Flat p={p} />
+      {query && results.length === 0 && (
+        <p className="muted">{t('No matching pieces yet.', 'مفيش قطع مطابقة لسه.')}</p>
+      )}
+      {shown.map((p) => (
+        <Link key={p.id} to={'/product/' + p.handle} className="line result" onClick={close}>
+          <Flat p={p} lazy />
           <div>
             <strong>{productName(p, lang)}</strong>
-            <p>{productColor(p, lang)}</p>
+            <p>{p.color || p.category}</p>
           </div>
           <span className="tabular">{money(p.price, lang)}</span>
         </Link>
@@ -205,56 +210,49 @@ function Search({ close }: { close: () => void }) {
   )
 }
 
-function Bag({
-  lines,
-  change,
-  add,
-  close,
-  promoCode,
-  setPromoCode,
-  governorate,
-  setGovernorate,
-  area,
-  setArea,
-}: {
-  lines: Line[]
-  change: (i: number, n: number) => void
-  add: (p: Product, size: string) => void
-  close: () => void
-  promoCode: string
-  setPromoCode: (code: string) => void
-  governorate: string
-  setGovernorate: (code: string) => void
-  area: string
-  setArea: (area: string) => void
-}) {
+function Bag({ close }: { close: () => void }) {
   const { lang, t } = useI18n()
-  const [promoInput, setPromoInput] = useState(promoCode)
-  const [promoMsg, setPromoMsg] = useState('')
+  const catalog = useCatalog()
+  const {
+    lines,
+    changeLine,
+    add,
+    checkoutUrl,
+    cartBusy,
+    cartStatus,
+    cartError,
+    subtotal,
+    total,
+    discountCodes,
+    refreshCart,
+  } = useStore()
 
-  const subtotal = lines.reduce((sum, l) => sum + l.product.price * l.qty, 0)
-  const totals = calculateOrderTotals(subtotal, promoCode, governorate)
-  const freeProgress = Math.min(100, Math.round((totals.discountedSubtotal / FREE_SHIPPING_THRESHOLD) * 100))
+  if (cartStatus === 'unconfigured') {
+    return (
+      <div className="bag-state">
+        <ShopifySetupNotice compact />
+      </div>
+    )
+  }
 
-  const inBag = new Set(lines.map((l) => l.product.id))
-  const upsells = pieces.filter((p) => p.stock > 0 && !inBag.has(p.id) && p.drop01).slice(0, 2)
-  const fallbackUpsells =
-    upsells.length < 2
-      ? [...upsells, ...pieces.filter((p) => p.stock > 0 && !inBag.has(p.id) && !p.drop01)].slice(0, 2)
-      : upsells
+  if (cartStatus === 'loading' && !lines.length) {
+    return (
+      <div className="shop-loading" role="status">
+        <span className="shop-spinner" aria-hidden="true" />
+        <p>{t('Loading your bag…', 'جاري تحميل الشنطة…')}</p>
+      </div>
+    )
+  }
 
-  function applyPromo(codeOverride?: string) {
-    const res = applyPromoCode(codeOverride ?? promoInput, subtotal)
-    if (res.valid) {
-      setPromoCode(res.code)
-      setPromoInput(res.code)
-      setPromoMsg(t('Applied ' + res.code + ' (−10%)', 'تم تطبيق ' + res.code + ' (خصم 10%)'))
-    } else if (res.reason === 'empty') {
-      setPromoCode('')
-      setPromoMsg('')
-    } else {
-      setPromoMsg(t('Try NERVE10 or DROP10.', 'جرّب NERVE10 أو DROP10.'))
-    }
+  if (cartStatus === 'error' && !lines.length) {
+    return (
+      <div className="bag-state" role="alert">
+        <p className="bag-error">{cartError || t('We could not load your bag.', 'مش قادرين نحمّل الشنطة.')}</p>
+        <button type="button" className="solid" onClick={refreshCart}>
+          {t('Try again', 'حاول تاني')}
+        </button>
+      </div>
+    )
   }
 
   if (!lines.length) {
@@ -269,60 +267,67 @@ function Bag({
             {t('Build an outfit in Fit Room', 'نسّق طقمك في غرفة التنسيق')}
           </Link>
           <Link className="underline" to="/shop" onClick={close}>
-            {t('Browse all 24 pieces', 'تصفح كل القطع (24)')}
+            {t('Browse all pieces', 'تصفح كل القطع')}
           </Link>
         </div>
       </div>
     )
   }
 
+  const inBag = new Set(lines.map((line) => line.handle.toLowerCase()))
+  const pool = catalog.products.filter(
+    (p) => p.availableForSale && !inBag.has(p.handle.toLowerCase()) && availableSizes(p).length > 0,
+  )
+  const upsells = [...pool.filter((p) => p.drop01), ...pool.filter((p) => !p.drop01)].slice(0, 2)
+
   return (
     <>
-      <div className="shipping-note" aria-live="polite">
-        {totals.isFreeShipping
-          ? t(
-              'Free Bosta / Mylerz shipping unlocked nationwide.',
-              'مبروك! حصلت على شحن مجاني لكل محافظات مصر.',
-            )
-          : t(
-              'Add ' + money(totals.remainingForFree, lang) + ' more for free nationwide shipping.',
-              'أضف ' + money(totals.remainingForFree, lang) + ' للحصول على شحن مجاني.',
-            )}
-        <div className="shipping-bar" aria-hidden="true">
-          <div style={{ width: freeProgress + '%' }} />
-        </div>
-      </div>
-
       <div className="bag-lines">
-        {lines.map((line, i) => (
-          <div key={line.product.id + line.size} className="line">
-            <Flat p={line.product} />
+        {lines.map((line) => (
+          <div key={line.id} className="line">
+            {line.product ? (
+              <Flat p={line.product} lazy />
+            ) : line.image ? (
+              <img className="flat" src={line.image} alt={line.title} loading="lazy" />
+            ) : (
+              <span className="product-no-image" role="img" aria-label={line.title}>
+                <img src="/mark.svg" alt="" width="44" height="40" />
+              </span>
+            )}
             <div>
-              <strong>{productName(line.product, lang)}</strong>
-              <p>
-                {productColor(line.product, lang)} · {line.size}
-              </p>
+              <strong>{line.product ? productName(line.product, lang) : line.title}</strong>
+              <p>{line.optionsText || line.variantTitle}</p>
+              {!line.availableForSale && (
+                <p className="line-warning">{t('No longer available', 'مش متاح حالياً')}</p>
+              )}
               <div className="stepper">
                 <button
                   type="button"
+                  disabled={cartBusy}
                   aria-label={t('Decrease quantity', 'تقليل الكمية')}
-                  onClick={() => change(i, line.qty - 1)}
+                  onClick={() => changeLine(line.id, line.qty - 1)}
                 >
                   <Icon name="minus" />
                 </button>
                 <span className="tabular">{line.qty}</span>
                 <button
                   type="button"
+                  disabled={cartBusy}
                   aria-label={t('Increase quantity', 'زيادة الكمية')}
-                  onClick={() => change(i, line.qty + 1)}
+                  onClick={() => changeLine(line.id, line.qty + 1)}
                 >
                   <Icon name="plus" />
                 </button>
               </div>
             </div>
             <div>
-              <span className="tabular">{money(line.product.price * line.qty, lang)}</span>
-              <button type="button" className="underline" onClick={() => change(i, 0)}>
+              <span className="tabular">{money(line.lineTotal, lang)}</span>
+              <button
+                type="button"
+                className="underline"
+                disabled={cartBusy}
+                onClick={() => changeLine(line.id, 0)}
+              >
                 {t('Remove', 'حذف')}
               </button>
             </div>
@@ -330,91 +335,35 @@ function Bag({
         ))}
       </div>
 
-      <div className="bag-extras">
-        <div className="bag-gov-grid">
-          <select
-            aria-label={t('Governorate', 'المحافظة')}
-            value={governorate}
-            onChange={(e) => setGovernorate(e.target.value)}
-          >
-            {EGYPT_GOVERNORATES.map((g) => (
-              <option key={g.code} value={g.code}>
-                {lang === 'ar' ? g.nameAr : g.name}
-              </option>
-            ))}
-          </select>
-          <input
-            aria-label={t('Area or district', 'المنطقة أو الحي')}
-            placeholder={t('Area (e.g. Maadi)', 'المنطقة (مثال: المعادي)')}
-            value={area}
-            onChange={(e) => setArea(e.target.value)}
-          />
-        </div>
+      {cartError && (
+        <p className="bag-error" role="alert">
+          {cartError}
+        </p>
+      )}
 
-        <form
-          className="promo-inline"
-          onSubmit={(e) => {
-            e.preventDefault()
-            applyPromo()
-          }}
-        >
-          <input
-            aria-label={t('Promo code', 'كود الخصم')}
-            placeholder={t('Promo code (NERVE10 / DROP10)', 'كود الخصم (NERVE10 / DROP10)')}
-            value={promoInput}
-            onChange={(e) => setPromoInput(e.target.value)}
-          />
-          <button type="submit">{t('Apply', 'تطبيق')}</button>
-        </form>
-        {!totals.promoCode && !promoMsg && (
-          <div className="promo-hint">
-            <span className="muted">{t('First Drop 01 order:', 'أول طلب من دروب 01:')}</span>
-            <button type="button" className="underline" onClick={() => applyPromo('DROP10')}>
-              {t('Apply DROP10 (−10%)', 'فعّل DROP10 (−10%)')}
-            </button>
-          </div>
-        )}
-        {(promoMsg || totals.promoCode) && (
-          <div className="row promo-status">
-            <span className="promo-msg">
-              {promoMsg || t(totals.promoCode + ' applied (−10%)', 'كود ' + totals.promoCode + ' مفعّل (−10%)')}
-            </span>
-            {totals.promoCode && (
-              <button
-                type="button"
-                className="underline"
-                onClick={() => {
-                  setPromoCode('')
-                  setPromoInput('')
-                  setPromoMsg('')
-                }}
-              >
-                {t('Remove', 'إزالة')}
-              </button>
-            )}
-          </div>
-        )}
-      </div>
-
-      {fallbackUpsells.length > 0 && (
+      {upsells.length > 0 && (
         <div className="bag-upsells">
           <p className="muted upsell-label">{t('Add with your order', 'أضف لطلبك')}</p>
-          {fallbackUpsells.map((up) => (
-            <div key={up.id} className="upsell-row">
-              <Flat p={up} lazy />
-              <div>
-                <strong>{productName(up, lang)}</strong>
-                <span className="tabular muted">{money(up.price, lang)}</span>
+          {upsells.map((up) => {
+            const size = availableSizes(up)[0] ?? up.sizes[0]
+            return (
+              <div key={up.id} className="upsell-row">
+                <Flat p={up} lazy />
+                <div>
+                  <strong>{productName(up, lang)}</strong>
+                  <span className="tabular muted">{money(up.price, lang)}</span>
+                </div>
+                <button
+                  type="button"
+                  className="upsell-add"
+                  disabled={cartBusy || !size}
+                  onClick={() => add(up, size)}
+                >
+                  {t('+ Add', '+ أضف')}
+                </button>
               </div>
-              <button
-                type="button"
-                className="upsell-add"
-                onClick={() => add(up, up.sizes.includes('M') ? 'M' : up.sizes[0])}
-              >
-                {t('+ Add', '+ أضف')}
-              </button>
-            </div>
-          ))}
+            )
+          })}
         </div>
       )}
 
@@ -422,32 +371,44 @@ function Bag({
         <div className="bag-breakdown">
           <div className="row">
             <span className="muted">{t('Subtotal', 'المجموع')}</span>
-            <span className="tabular">{money(totals.subtotal, lang)}</span>
+            <span className="tabular">{money(subtotal, lang)}</span>
           </div>
-          {totals.discount > 0 && (
+          {discountCodes.length > 0 && (
             <div className="row discount-row">
-              <span>{t('Discount', 'الخصم')} ({totals.promoCode})</span>
-              <span className="tabular">−{money(totals.discount, lang)}</span>
+              <span>{t('Discount code', 'كود الخصم')}</span>
+              <span className="tabular">{discountCodes.join(', ')}</span>
             </div>
           )}
           <div className="row">
-            <span className="muted">
-              {t('Shipping · ', 'الشحن · ')}
-              {lang === 'ar' ? totals.etaAr : totals.eta}
-            </span>
-            <span className="tabular">
-              {totals.isFreeShipping ? t('Free', 'مجاني') : money(totals.shippingFee, lang)}
-            </span>
+            <span className="muted">{t('Shipping & taxes', 'الشحن والضرائب')}</span>
+            <span>{t('Calculated at checkout', 'تتحسب عند الدفع')}</span>
           </div>
           <div className="row bag-grand">
             <strong>{t('Total', 'الإجمالي')}</strong>
-            <strong className="tabular">{money(totals.total, lang)}</strong>
+            <strong className="tabular">{money(total, lang)}</strong>
           </div>
         </div>
-        <Link className="solid row" to="/checkout" onClick={close}>
-          <span>{t('Proceed to checkout', 'إتمام الطلب')}</span>
-          <Icon name="right" />
-        </Link>
+        {checkoutUrl ? (
+          <a className="solid row" href={checkoutUrl} onClick={close}>
+            <span>
+              {cartBusy
+                ? t('Updating bag…', 'جاري تحديث الشنطة…')
+                : t('Proceed to checkout', 'إتمام الطلب')}
+            </span>
+            <Icon name="right" />
+          </a>
+        ) : (
+          <button type="button" className="solid row" disabled>
+            <span>{t('Checkout unavailable', 'الدفع مش متاح')}</span>
+            <Icon name="right" />
+          </button>
+        )}
+        <p className="muted bag-checkout-note">
+          {t(
+            'Secure checkout opens on Shopify. Card, InstaPay and cash on delivery options appear there.',
+            'الدفع الآمن بيفتح على Shopify. فيزا وإنستاباي والدفع عند الاستلام بيظهروا هناك.',
+          )}
+        </p>
       </div>
     </>
   )
@@ -466,14 +427,14 @@ function Information({ kind }: { kind: 'shipping' | 'sizes' }) {
         </p>
         <p>
           {t(
-            'Shipping is a flat EGP ' + FLAT_SHIPPING_FEE + ' nationwide, and free on orders over EGP ' + FREE_SHIPPING_THRESHOLD.toLocaleString('en-US') + ' after discount.',
-            'مصاريف الشحن موحّدة ' + FLAT_SHIPPING_FEE + ' ج.م لكل المحافظات، ومجانية للطلبات فوق ' + FREE_SHIPPING_THRESHOLD.toLocaleString('en-US') + ' ج.م بعد الخصم.',
+            'Shipping fees, free-shipping offers and discount codes are set up in Shopify and shown at checkout.',
+            'مصاريف الشحن وعروض الشحن المجاني وأكواد الخصم بتتظبط في Shopify وبتظهر عند الدفع.',
           )}
         </p>
         <p>
           {t(
-            'Cash on Delivery includes open-and-inspect before paying the courier. Visa / Mastercard / Meeza, InstaPay, and Vodafone Cash are supported.',
-            'الدفع عند الاستلام يشمل فتح الشحنة ومعاينتها قبل الدفع. متاح أيضاً فيزا / ماستركارد / ميزة، إنستاباي، وفودافون كاش.',
+            'Cash on delivery (open and inspect before paying) and online payment methods are shown at Shopify checkout.',
+            'الدفع عند الاستلام (افتح وعاين قبل الدفع) وطرق الدفع الأونلاين بيظهروا في صفحة الدفع على Shopify.',
           )}
         </p>
         <p>
@@ -527,11 +488,17 @@ function Information({ kind }: { kind: 'shipping' | 'sizes' }) {
 function Layout() {
   const { pathname } = useLocation()
   const { lang, toggleLang, t } = useI18n()
+  const catalog = useCatalog()
 
-  const [lines, setLines] = useState<Line[]>(loadBag)
-  const [promoCode, setPromoCode] = useState(() => loadStr(PROMO_KEY, ''))
-  const [governorate, setGovernorate] = useState(() => loadStr(GOV_KEY, 'CAI'))
-  const [area, setArea] = useState(() => loadStr(AREA_KEY, ''))
+  const [rawCart, setRawCart] = useState<ShopifyCart | null>(null)
+  const [cartStatus, setCartStatus] = useState<CartStatus>(
+    isShopifyConfigured ? 'loading' : 'unconfigured',
+  )
+  const [cartBusy, setCartBusy] = useState(false)
+  const [cartError, setCartError] = useState<string | null>(null)
+  const cartIdRef = useRef<string | null>(readCartId())
+  const cartQueue = useRef<Promise<unknown>>(Promise.resolve())
+
   const [drawer, setDrawer] = useState<DrawerName>(null)
   const [quickViewProduct, setQuickViewProduct] = useState<Product | null>(null)
   const [communityOpen, setCommunityOpen] = useState(false)
@@ -555,87 +522,217 @@ function Layout() {
 
   useStorefrontMotion(pathname)
 
-  useEffect(() => {
-    try {
-      localStorage.setItem(
-        BAG_KEY,
-        JSON.stringify(lines.map((l) => ({ id: l.product.id, size: l.size, qty: l.qty }))),
-      )
-    } catch {}
-  }, [lines])
-
-  useEffect(() => {
-    try {
-      localStorage.setItem(PROMO_KEY, promoCode)
-    } catch {}
-  }, [promoCode])
-
-  useEffect(() => {
-    try {
-      localStorage.setItem(GOV_KEY, governorate)
-    } catch {}
-  }, [governorate])
-
-  useEffect(() => {
-    try {
-      localStorage.setItem(AREA_KEY, area)
-    } catch {}
-  }, [area])
-
   useLayoutEffect(() => {
     window.scrollTo({ top: 0, behavior: 'instant' })
   }, [pathname])
 
-  function add(p: Product, size: string) {
-    setLines((curr) => {
-      const i = curr.findIndex((l) => l.product.id === p.id && l.size === size)
-      if (i > -1) {
-        return curr.map((l, idx) => (idx === i ? { ...l, qty: l.qty + 1 } : l))
-      }
-      return [...curr, { product: p, size, qty: 1 }]
-    })
-    setBagPulse((n) => n + 1)
-    showToast(
-      t('Added ' + productName(p, lang) + ' (' + size + ')', 'تمت إضافة ' + productName(p, lang) + ' (' + size + ')'),
-      t('View bag', 'عرض الشنطة'),
-      () => setDrawer('bag'),
+  function applyCart(cart: ShopifyCart | null) {
+    setRawCart(cart)
+    if (cart) {
+      cartIdRef.current = cart.id
+      storeCartId(cart.id)
+    }
+  }
+
+  function clearStoredCart() {
+    cartIdRef.current = null
+    storeCartId(null)
+    setRawCart(null)
+  }
+
+  function loadCart() {
+    if (!isShopifyConfigured) {
+      setCartStatus('unconfigured')
+      return
+    }
+    const id = cartIdRef.current
+    if (!id) {
+      setRawCart(null)
+      setCartStatus('ready')
+      return
+    }
+    setCartStatus('loading')
+    setCartError(null)
+    fetchCart(id)
+      .then((cart) => {
+        if (!cart) {
+          clearStoredCart()
+          setCartStatus('ready')
+          return
+        }
+        applyCart(cart)
+        setCartStatus('ready')
+      })
+      .catch((reason: unknown) => {
+        if (isMissingCartError(reason)) {
+          clearStoredCart()
+          setCartStatus('ready')
+          return
+        }
+        setCartError(errorMessage(reason))
+        setCartStatus('error')
+      })
+  }
+
+  useEffect(() => {
+    loadCart()
+  }, [])
+
+  function enqueue<T>(task: () => Promise<T>): Promise<T> {
+    const run = cartQueue.current.then(task, task)
+    cartQueue.current = run.then(
+      () => undefined,
+      () => undefined,
     )
-    setDrawer('bag')
+    return run
+  }
+
+  async function pushLines(lines: { merchandiseId: string; quantity: number }[]): Promise<ShopifyCart> {
+    try {
+      return cartIdRef.current
+        ? await addCartLines(cartIdRef.current, lines)
+        : await createCart(lines)
+    } catch (reason) {
+      if (cartIdRef.current && isMissingCartError(reason)) {
+        clearStoredCart()
+        return createCart(lines)
+      }
+      throw reason
+    }
+  }
+
+  function resolveLines(items: { product: Product; size: string; color?: string }[]) {
+    const lines: { merchandiseId: string; quantity: number; label: string }[] = []
+    for (const item of items) {
+      const variant = item.color
+        ? findVariant(item.product, { color: item.color, size: item.size })
+        : variantForSize(item.product, item.size)
+      if (!variant || !variant.availableForSale) continue
+      lines.push({
+        merchandiseId: variant.id,
+        quantity: 1,
+        label: productName(item.product, lang) + ' (' + item.size + ')',
+      })
+    }
+    return lines
+  }
+
+  function add(p: Product, size: string, color?: string) {
+    if (!isShopifyConfigured) {
+      showToast(t('The shop is not connected to Shopify yet.', 'المتجر لسه مش متوصل بـ Shopify.'))
+      return
+    }
+    const resolved = resolveLines([{ product: p, size, color }])
+    if (!resolved.length) {
+      showToast(t('This option is sold out.', 'الاختيار ده نفد.'))
+      return
+    }
+    setCartBusy(true)
+    setCartError(null)
+    enqueue(async () => {
+      try {
+        const cart = await pushLines(
+          resolved.map(({ merchandiseId, quantity }) => ({ merchandiseId, quantity })),
+        )
+        applyCart(cart)
+        setCartStatus('ready')
+        setBagPulse((n) => n + 1)
+        showToast(
+          t(
+            'Added ' + productName(p, lang) + ' (' + size + ')',
+            'تمت إضافة ' + productName(p, lang) + ' (' + size + ')',
+          ),
+          t('View bag', 'عرض الشنطة'),
+          () => setDrawer('bag'),
+        )
+        setDrawer('bag')
+      } catch (reason) {
+        const message = errorMessage(reason)
+        setCartError(message)
+        showToast(message)
+      } finally {
+        setCartBusy(false)
+      }
+    })
   }
 
   function addMany(items: { product: Product; size: string }[], label?: string) {
-    if (!items.length) return
-    setLines((curr) => {
-      const next = [...curr]
-      for (const { product: p, size } of items) {
-        const i = next.findIndex((l) => l.product.id === p.id && l.size === size)
-        if (i > -1) next[i] = { ...next[i], qty: next[i].qty + 1 }
-        else next.push({ product: p, size, qty: 1 })
+    if (!isShopifyConfigured) {
+      showToast(t('The shop is not connected to Shopify yet.', 'المتجر لسه مش متوصل بـ Shopify.'))
+      return
+    }
+    const resolved = resolveLines(items)
+    if (!resolved.length) {
+      showToast(t('These pieces are sold out.', 'القطع دي نفدت.'))
+      return
+    }
+    setCartBusy(true)
+    setCartError(null)
+    enqueue(async () => {
+      try {
+        const cart = await pushLines(
+          resolved.map(({ merchandiseId, quantity }) => ({ merchandiseId, quantity })),
+        )
+        applyCart(cart)
+        setCartStatus('ready')
+        setBagPulse((n) => n + 1)
+        showToast(
+          label || t('Added pieces to bag', 'تمت إضافة القطع للشنطة'),
+          t('View bag', 'عرض الشنطة'),
+          () => setDrawer('bag'),
+        )
+        setDrawer('bag')
+      } catch (reason) {
+        const message = errorMessage(reason)
+        setCartError(message)
+        showToast(message)
+      } finally {
+        setCartBusy(false)
       }
-      return next
     })
-    setBagPulse((n) => n + 1)
-    showToast(
-      label || t('Added ' + items.length + ' pieces to bag', 'تم إضافة ' + items.length + ' قطع للشنطة'),
-      t('View bag', 'عرض الشنطة'),
-      () => setDrawer('bag'),
-    )
-    setDrawer('bag')
   }
 
-  function change(i: number, n: number) {
-    setLines((curr) =>
-      n < 1 ? curr.filter((_, idx) => idx !== i) : curr.map((l, idx) => (idx === i ? { ...l, qty: n } : l)),
-    )
+  function changeLine(lineId: string, qty: number) {
+    if (!isShopifyConfigured) return
+    setCartBusy(true)
+    setCartError(null)
+    enqueue(async () => {
+      try {
+        const id = cartIdRef.current
+        if (!id) return
+        const cart =
+          qty < 1
+            ? await removeCartLines(id, [lineId])
+            : await updateCartLines(id, [{ id: lineId, quantity: qty }])
+        applyCart(cart)
+        setCartStatus('ready')
+      } catch (reason) {
+        if (isMissingCartError(reason)) {
+          clearStoredCart()
+          setCartStatus('ready')
+          return
+        }
+        const message = errorMessage(reason)
+        setCartError(message)
+        showToast(message)
+      } finally {
+        setCartBusy(false)
+      }
+    })
   }
 
-  const count = lines.reduce((sum, l) => sum + l.qty, 0)
-  const total = lines.reduce((sum, l) => sum + l.product.price * l.qty, 0)
+  const mappedCart = useMemo(
+    () => (rawCart ? mapCart(rawCart, catalog.products) : null),
+    [rawCart, catalog.products],
+  )
+  const lines = mappedCart?.lines ?? []
+  const totalQuantity = mappedCart?.totalQuantity ?? 0
+
   const close = () => setDrawer(null)
 
   const announcements = [
-    t('PAY BY CARD OR INSTAPAY — FREE SHIPPING', 'ادفع كارت أو إنستاباي — شحن مجاني'),
-    t('FREE SHIPPING OVER EGP 3,500', 'شحن مجاني فوق 3,500 ج.م'),
+    t('PAY BY CARD OR INSTAPAY AT SHOPIFY CHECKOUT', 'ادفع كارت أو إنستاباي عند الدفع على Shopify'),
+    t('SHIPPING CALCULATED AT CHECKOUT', 'الشحن بيتحسب عند الدفع'),
     t('OPEN & INSPECT BEFORE PAYING (COD)', 'افتح وعاين الشحنة قبل الدفع'),
     t('27 GOVERNORATES · BOSTA / MYLERZ (1–4 DAYS)', '27 محافظة · بوسطة / مايلرز (1–4 أيام)'),
   ]
@@ -647,15 +744,17 @@ function Layout() {
         open: setDrawer,
         add,
         addMany,
-        clear: () => setLines([]),
+        changeLine,
+        refreshCart: loadCart,
         lines,
-        total,
-        promoCode,
-        setPromoCode,
-        governorate,
-        setGovernorate,
-        area,
-        setArea,
+        cartStatus,
+        cartBusy,
+        cartError,
+        subtotal: mappedCart?.subtotal ?? 0,
+        total: mappedCart?.total ?? 0,
+        totalQuantity,
+        discountCodes: mappedCart?.discountCodes ?? [],
+        checkoutUrl: mappedCart?.checkoutUrl ?? null,
         openQuickView: (p) => setQuickViewProduct(p),
         openCommunity: () => setCommunityOpen(true),
         showToast,
@@ -742,7 +841,7 @@ function Layout() {
             transition={{ type: 'spring', stiffness: 420, damping: 20 }}
             onClick={() => setDrawer('bag')}
           >
-            {t('Bag', 'الشنطة')} ({count})
+            {t('Bag', 'الشنطة')} ({totalQuantity})
           </motion.button>
         </div>
         <ScrollProgressBar />
@@ -753,7 +852,7 @@ function Layout() {
           <Route path="/" element={<Home />} />
           <Route path="/shop" element={<Shop />} />
           <Route path="/shop/:category" element={<Shop />} />
-          <Route path="/product/:id" element={<ProductPage />} />
+          <Route path="/product/:handle" element={<ProductPage />} />
           <Route path="/wardrobe" element={<FitBuilder />} />
           <Route path="/lookbook" element={<Lookbook />} />
           <Route path="/about" element={<About />} />
@@ -884,19 +983,8 @@ function Layout() {
       )}
 
       {drawer === 'bag' && (
-        <Drawer title={t('Bag', 'الشنطة') + ' (' + count + ')'} close={close}>
-          <Bag
-            lines={lines}
-            change={change}
-            add={add}
-            close={close}
-            promoCode={promoCode}
-            setPromoCode={setPromoCode}
-            governorate={governorate}
-            setGovernorate={setGovernorate}
-            area={area}
-            setArea={setArea}
-          />
+        <Drawer title={t('Bag', 'الشنطة') + ' (' + totalQuantity + ')'} close={close}>
+          <Bag close={close} />
         </Drawer>
       )}
 
@@ -912,21 +1000,10 @@ function Layout() {
       <QuickViewModal
         item={quickViewProduct}
         onClose={() => setQuickViewProduct(null)}
-        onSelectProduct={(p) => setQuickViewProduct(p)}
         onAdd={add}
       />
 
-      <CommunityModal
-        open={communityOpen}
-        activeCode={promoCode}
-        onClose={() => setCommunityOpen(false)}
-        onApplyCode={(code) => {
-          setPromoCode(code)
-          showToast(
-            t('Promo ' + code + ' applied (−10%)', 'تم تطبيق كود ' + code + ' (خصم 10%)'),
-          )
-        }}
-      />
+      <CommunityModal open={communityOpen} onClose={() => setCommunityOpen(false)} />
 
       <ToastBanner toast={toast} onDismiss={() => setToast(null)} />
     </Store.Provider>
@@ -937,9 +1014,11 @@ createRoot(document.getElementById('root')!).render(
   <StrictMode>
     <MotionConfig reducedMotion="user">
       <LanguageProvider>
-        <BrowserRouter>
-          <Layout />
-        </BrowserRouter>
+        <ShopifyCatalogProvider>
+          <BrowserRouter>
+            <Layout />
+          </BrowserRouter>
+        </ShopifyCatalogProvider>
       </LanguageProvider>
     </MotionConfig>
   </StrictMode>,
