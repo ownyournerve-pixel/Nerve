@@ -1,815 +1,900 @@
-import { useEffect, useRef, useState, type FormEvent } from 'react'
+import { useEffect, useMemo, useRef, useState } from 'react'
 import { Link, useParams } from 'react-router-dom'
+import { motion } from 'framer-motion'
 import {
+  CAPSULES,
+  SHOP_BY_CATEGORY,
   categories,
+  categoryPath,
   money,
-  pieces,
-  product,
   productColor,
   productDesc,
   productDetail,
   productFitScale,
   productName,
-  selectPieces,
   type Product,
 } from './collection'
-import { SizeFinder } from './components/SizeFinder'
+import { CatalogState, ShopifySetupNotice } from './components/ShopifySetup'
 import { useStore } from './main'
 import {
-  EGYPT_GOVERNORATES,
-  FLAT_SHIPPING_FEE,
-  FREE_SHIPPING_THRESHOLD,
-  PAYMENT_METHODS,
-  applyPromoCode,
-  calculateOrderTotals,
-  generateOrderRef,
-  validateCheckoutForm,
-  type CheckoutErrors,
-  type PaymentMethodId,
-} from './utils/egypt'
+  availableSizes,
+  availableSizesForColor,
+  colorValues,
+  findVariant,
+  isSelectionAvailable,
+  swatchHexFor,
+} from './shopify/map'
+import { useCatalog } from './shopify/catalog'
 import { useI18n } from './utils/i18n'
-import { Flat, Gallery, Grid, Heading, Icon, Photo } from './ui'
+import { Icon, ProductShot } from './ui'
 
 export function Shop() {
-  const { category } = useParams()
-  const { t, lang } = useI18n()
-  const { openQuickView, add } = useStore()
+  const { category = 'all' } = useParams()
+  const { lang, t } = useI18n()
+  const { status, categoryProducts } = useCatalog()
+  const { openQuickView } = useStore()
+  const [size, setSize] = useState('all')
   const [sort, setSort] = useState<'featured' | 'low' | 'high'>('featured')
-  const [viewMode, setViewMode] = useState<'studio' | 'model'>('studio')
-  const [density, setDensity] = useState<'4' | 'large'>('4')
 
-  const slug = category?.toLowerCase() ?? 'all'
-  const activeCat = categories.find((c) => c.key === slug) ?? categories[0]
-  const title = activeCat.key === 'all' ? t('Shop all', 'كل المنتجات') : lang === 'ar' ? activeCat.labelAr : activeCat.label
+  const key = (category || 'all').toLowerCase()
+  const active = categories.find((c) => c.key === key)
+  const label = active ? (lang === 'ar' ? active.labelAr : active.label) : category
 
-  const filtered = pieces.filter((p) => {
-    if (slug === 'all') return true
-    if (slug === 'drop-01') return Boolean(p.drop01)
-    if (slug === 'women') return p.line === 'Women'
-    if (slug === 'men') return p.line === 'Men'
-    return p.category === slug
-  })
+  const base = categoryProducts(category)
+  const sizesAvailable = useMemo(() => {
+    const set = new Set<string>()
+    for (const p of base) for (const s of p.sizes) set.add(s)
+    return Array.from(set)
+  }, [base])
 
-  const sorted =
-    sort === 'low'
-      ? [...filtered].sort((a, b) => a.price - b.price)
-      : sort === 'high'
-        ? [...filtered].sort((a, b) => b.price - a.price)
-        : filtered
+  const pieces = useMemo(() => {
+    let list = base.filter((p) => size === 'all' || p.sizes.includes(size))
+    if (sort === 'low') list = [...list].sort((a, b) => a.price - b.price)
+    if (sort === 'high') list = [...list].sort((a, b) => b.price - a.price)
+    return list
+  }, [base, size, sort])
 
-  const sortLabels = {
-    featured: t('Featured', 'المميز'),
-    low: t('Price: low to high', 'السعر: من الأقل للأعلى'),
-    high: t('Price: high to low', 'السعر: من الأعلى للأقل'),
-  }
+  useEffect(() => {
+    if (size !== 'all' && !sizesAvailable.includes(size)) setSize('all')
+  }, [sizesAvailable, size])
 
   return (
-    <div className="shop">
-      <h1>{title}</h1>
-
-      <div className="filters row">
-        <nav aria-label={t('Categories', 'الأقسام')}>
-          {categories.map((c) => (
-            <Link
-              key={c.key}
-              to={c.path}
-              aria-current={activeCat.key === c.key ? 'page' : undefined}
-            >
-              {lang === 'ar' ? c.labelAr : c.label}
-            </Link>
-          ))}
-        </nav>
+    <section className="shop-page">
+      <div className="page-head">
+        <p className="kicker">
+          {key === 'all'
+            ? t('ALL PIECES', 'كل القطع')
+            : key === 'drop-01'
+              ? 'DROP 01 · FW26/27'
+              : t('SHOP BY CATEGORY', 'تسوّق حسب القسم')}
+        </p>
+        <h1>{label}</h1>
+        <p className="lede">
+          {t(
+            'Live from the NERVE Shopify store. Prices in EGP, shipping calculated at checkout.',
+            'مباشر من متجر نيرف على Shopify. الأسعار بالجنيه المصري والشحن بيتحسب عند الدفع.',
+          )}
+        </p>
       </div>
 
-      <div className="shop-toolbar row">
-        <div className="shop-controls">
-          <div className="view-toggle" role="group" aria-label={t('Image style', 'طريقة العرض')}>
-            <button
-              type="button"
-              aria-pressed={viewMode === 'studio'}
-              onClick={() => setViewMode('studio')}
-            >
-              {t('Studio', 'ستوديو')}
-            </button>
-            <button
-              type="button"
-              aria-pressed={viewMode === 'model'}
-              onClick={() => setViewMode('model')}
-            >
-              {t('On model', 'على الموديل')}
-            </button>
-          </div>
+      <div className="shop-cats" aria-label={t('Categories', 'الأقسام')}>
+        {categories.map((c) => (
+          <Link key={c.key} to={c.path} className={c.key === key ? 'active' : undefined}>
+            {lang === 'ar' ? c.labelAr : c.label}
+          </Link>
+        ))}
+      </div>
 
-          <div className="view-toggle" role="group" aria-label={t('Grid size', 'حجم الشبكة')}>
-            <button
-              type="button"
-              aria-pressed={density === '4'}
-              onClick={() => setDensity('4')}
-            >
-              {t('4-Column', '4 أعمدة')}
-            </button>
-            <button
-              type="button"
-              aria-pressed={density === 'large'}
-              onClick={() => setDensity('large')}
-            >
-              {t('Large view', 'عرض كبير')}
-            </button>
-          </div>
+      {status !== 'ready' ? (
+        <CatalogState />
+      ) : (
+        <>
+          {base.length > 0 && (
+            <div className="shop-tools">
+              {sizesAvailable.length > 1 && (
+                <div className="size-filter" role="group" aria-label={t('Filter by size', 'فلترة بالمقاس')}>
+                  <button
+                    type="button"
+                    className={size === 'all' ? 'active' : undefined}
+                    aria-pressed={size === 'all'}
+                    onClick={() => setSize('all')}
+                  >
+                    {t('All sizes', 'كل المقاسات')}
+                  </button>
+                  {sizesAvailable.map((s) => (
+                    <button
+                      key={s}
+                      type="button"
+                      className={size === s ? 'active' : undefined}
+                      aria-pressed={size === s}
+                      onClick={() => setSize(s)}
+                    >
+                      {s}
+                    </button>
+                  ))}
+                </div>
+              )}
+              <label className="sort-select">
+                <span className="sr-only">{t('Sort', 'ترتيب')}</span>
+                <select value={sort} onChange={(e) => setSort(e.target.value as typeof sort)}>
+                  <option value="featured">{t('Featured', 'المميز')}</option>
+                  <option value="low">{t('Price: low to high', 'السعر: من الأقل للأعلى')}</option>
+                  <option value="high">{t('Price: high to low', 'السعر: من الأعلى للأقل')}</option>
+                </select>
+              </label>
+            </div>
+          )}
+
+          {pieces.length === 0 ? (
+            <div className="shop-empty">
+              <p className="shop-empty-msg">
+                {base.length === 0
+                  ? t(
+                      'No pieces in this category yet. Check back soon or browse all pieces.',
+                      'مفيش قطع في القسم ده لسه. ارجع قريباً أو تصفح كل القطع.',
+                    )
+                  : t('No pieces match this size.', 'مفيش قطع بالمقاس ده.')}
+              </p>
+              {base.length === 0 && (
+                <Link className="underline arrow" to="/shop">
+                  {t('Browse all pieces', 'تصفح كل القطع')}
+                  <Icon name="upRight" />
+                </Link>
+              )}
+            </div>
+          ) : (
+            <motion.div className="card-grid" layout>
+              {pieces.map((p) => (
+                <ProductCard key={p.id} p={p} onQuickView={() => openQuickView(p)} />
+              ))}
+            </motion.div>
+          )}
+        </>
+      )}
+    </section>
+  )
+}
+
+function ProductCard({ p, onQuickView }: { p: Product; onQuickView: () => void }) {
+  const { lang, t } = useI18n()
+  const compareAt = p.compareAtPrice && p.compareAtPrice > p.price ? p.compareAtPrice : null
+  const soldOut = !p.availableForSale || p.stock === 0
+  const lowStock = p.stock > 0 && p.stock <= 5
+
+  return (
+    <motion.article
+      className="card"
+      layout
+      initial={{ opacity: 0, y: 24 }}
+      whileInView={{ opacity: 1, y: 0 }}
+      viewport={{ once: true, margin: '-40px' }}
+      transition={{ duration: 0.5, ease: [0.2, 0.8, 0.2, 1] }}
+    >
+      <Link to={'/product/' + p.handle} className="card-media" aria-label={productName(p, lang)}>
+        <ProductShot p={p} />
+        <div className="card-tags">
+          {p.drop01 && <span className="tag">DROP 01</span>}
+          {lowStock && (
+            <span className="tag low">
+              {t('Only ' + p.stock + ' left', 'متبقي ' + p.stock + ' فقط')}
+            </span>
+          )}
+          {compareAt && (
+            <span className="tag sale">
+              {t('SAVE ' + money(compareAt - p.price, lang), 'وفر ' + money(compareAt - p.price, lang))}
+            </span>
+          )}
         </div>
-
-        <label className="sort-label">
-          <span className="muted">
-            {sorted.length} {t('styles', 'قطع')} ·
-          </span>
-          <span>{sortLabels[sort]}</span>
-          <Icon name="down" />
-          <select
-            aria-label={t('Sort products', 'ترتيب المنتجات')}
-            value={sort}
-            onChange={(e) => setSort(e.target.value as 'featured' | 'low' | 'high')}
-          >
-            <option value="featured">{t('Featured', 'المميز')}</option>
-            <option value="low">{t('Price: low to high', 'السعر: من الأقل للأعلى')}</option>
-            <option value="high">{t('Price: high to low', 'السعر: من الأعلى للأقل')}</option>
-          </select>
-        </label>
+        {soldOut && <span className="sold-out-badge">{t('Sold out', 'نفدت الكمية')}</span>}
+      </Link>
+      <div className="card-info">
+        <div>
+          <h3>
+            <Link to={'/product/' + p.handle}>{productName(p, lang)}</Link>
+          </h3>
+          <p>
+            {productColor(p, lang)} · {p.category}
+          </p>
+        </div>
+        <div className="card-price">
+          <strong className="tabular">{money(p.price, lang)}</strong>
+          {compareAt && <s className="card-compare tabular">{money(compareAt, lang)}</s>}
+        </div>
       </div>
-
-      <Grid
-        items={sorted}
-        viewMode={viewMode}
-        density={density}
-        onQuickView={openQuickView}
-        onQuickAdd={add}
-      />
-    </div>
+      <button
+        type="button"
+        className="card-quick"
+        disabled={soldOut}
+        onClick={onQuickView}
+      >
+        {soldOut ? t('Sold out', 'نفدت الكمية') : t('Quick view', 'نظرة سريعة')}
+      </button>
+    </motion.article>
   )
 }
 
 export function ProductPage() {
-  const { id } = useParams()
-  const item = product(id)
+  const { handle } = useParams()
+  const { status, productByHandle } = useCatalog()
   const { t } = useI18n()
-  if (!item) {
+  const product = handle ? productByHandle(handle) : undefined
+
+  if (status !== 'ready') {
     return (
-      <div className="empty">
-        <h1>{t('Piece not found', 'القطعة غير موجودة')}</h1>
-        <Link className="underline" to="/shop">
-          {t('Back to shop', 'العودة للمتجر')}
-        </Link>
-      </div>
+      <section className="product-page product-page-state">
+        <CatalogState />
+      </section>
     )
   }
-  return <ProductView key={item.id} item={item} />
+
+  if (!product) {
+    return (
+      <section className="product-page product-page-state">
+        <div className="page-head">
+          <p className="kicker">{t('PRODUCT NOT FOUND', 'المنتج غير موجود')}</p>
+          <h1>{t('This piece is not in the shop.', 'القطعة دي مش موجودة في المتجر.')}</h1>
+          <p className="lede">
+            {t(
+              'It may have been removed or the link is out of date.',
+              'من المحتمل إنها اتشالت أو اللينك قديم.',
+            )}
+          </p>
+          <Link className="solid" to="/shop">
+            {t('Back to shop', 'الرجوع للمتجر')}
+          </Link>
+        </div>
+      </section>
+    )
+  }
+
+  return <ProductView key={product.handle} p={product} />
 }
 
-function ProductView({ item }: { item: Product }) {
+function ProductView({ p }: { p: Product }) {
   const { lang, t } = useI18n()
-  const { add, open, openQuickView, total } = useStore()
-  const [size, setSize] = useState(item.sizes.length === 1 ? item.sizes[0] : '')
-  const [error, setError] = useState(false)
-  const [finderOpen, setFinderOpen] = useState(false)
-  const [showStickyAtc, setShowStickyAtc] = useState(false)
-  const atcRef = useRef<HTMLButtonElement>(null)
+  const { add, openQuickView, cartBusy } = useStore()
+  const catalog = useCatalog()
+  const [view, setView] = useState<'studio' | 'model'>('studio')
+  const [activeImg, setActiveImg] = useState(0)
+  const [fitOpen, setFitOpen] = useState(false)
+  const descRef = useRef<HTMLDivElement>(null)
+
+  const colors = colorValues(p)
+  const [color, setColor] = useState(() => {
+    const firstAvailable = colors.find((c) => availableSizesForColor(p, c).length > 0)
+    return firstAvailable ?? colors[0] ?? ''
+  })
+  const validSizes = color ? availableSizesForColor(p, color) : availableSizes(p)
+  const [size, setSize] = useState(() => {
+    const firstAvailable = colors.find((c) => availableSizesForColor(p, c).length > 0)
+    const list = firstAvailable ? availableSizesForColor(p, firstAvailable) : availableSizes(p)
+    return list.length === 1 ? list[0] : ''
+  })
+  const [error, setError] = useState<string | null>(null)
 
   useEffect(() => {
-    const el = atcRef.current
-    if (!el || typeof IntersectionObserver === 'undefined') return
-    const obs = new IntersectionObserver(
-      ([entry]) => setShowStickyAtc(!entry.isIntersecting),
-      { threshold: 0.1 },
-    )
-    obs.observe(el)
-    return () => obs.disconnect()
-  }, [item.id])
-
-  const soldOut = item.stock === 0
-  const lowStock = item.stock > 0 && item.stock <= 5
-  const fitScore = productFitScale(item)
-  const qualifiesDirectFree = item.price >= FREE_SHIPPING_THRESHOLD
-  const remainingWithItem = Math.max(0, FREE_SHIPPING_THRESHOLD - (total + item.price))
-
-  const altColors = (item.altColorIds ?? [])
-    .map((id) => product(id))
-    .filter((p): p is Product => Boolean(p))
-
-  const completeIds = [
-    ...pieces.filter((p) => p.id !== item.id && p.category !== item.category && p.drop01).map((p) => p.id),
-    ...pieces.filter((p) => p.id !== item.id && p.category !== item.category).map((p) => p.id),
-  ]
-  const uniqueLook = Array.from(new Set(completeIds)).slice(0, 4)
-
-  function submit() {
-    if (soldOut) return
-    if (!size) {
-      setError(true)
-      return
+    if (validSizes.length === 1 && !size) setSize(validSizes[0])
+    if (size && !validSizes.includes(size)) {
+      setSize(validSizes.length === 1 ? validSizes[0] : '')
     }
-    add(item, size)
+  }, [validSizes, size])
+
+  const soldOut = p.stock === 0 || !p.availableForSale || validSizes.length === 0
+  const lowStock = p.stock > 0 && p.stock <= 5
+  const compareAt = p.compareAtPrice && p.compareAtPrice > p.price ? p.compareAtPrice : null
+  const detail = productDetail(p, lang)
+  const hasDetail = detail && detail !== productDesc(p, lang)
+  const selectedVariant = findVariant(p, { color: color || undefined, size: size || undefined })
+  const chosenPrice = selectedVariant?.price ?? p.price
+  const chosenCompare =
+    selectedVariant?.compareAtPrice && selectedVariant.compareAtPrice > chosenPrice
+      ? selectedVariant.compareAtPrice
+      : null
+  const fitScale = productFitScale(p)
+
+  const related = useMemo(() => {
+    const pool = catalog.products.filter(
+      (item) => item.handle.toLowerCase() !== p.handle.toLowerCase(),
+    )
+    const sameCategory = pool.filter((item) => item.category === p.category)
+    const sameLine = pool.filter((item) => item.line === p.line && item.category !== p.category)
+    return [...sameCategory, ...sameLine, ...pool].filter(
+      (item, index, all) => all.findIndex((x) => x.handle === item.handle) === index,
+    ).slice(0, 4)
+  }, [catalog.products, p.category, p.handle, p.line])
+
+  function pickColor(next: string) {
+    setColor(next)
+    const sizes = availableSizesForColor(p, next)
+    if (!sizes.includes(size)) setSize(sizes.length === 1 ? sizes[0] : '')
+    setError(null)
   }
 
+  function addToBag() {
+    if (soldOut) return
+    if (p.sizes.length > 1 && !size) {
+      setError(t('Select a size first.', 'اختر المقاس الأول.'))
+      return
+    }
+    if (!isSelectionAvailable(p, { color: color || undefined, size: size || undefined })) {
+      setError(t('This option is sold out. Try another size or colour.', 'الاختيار ده نفد. جرّب مقاس أو لون تاني.'))
+      return
+    }
+    add(p, size || p.sizes[0], color || undefined)
+  }
+
+  function openFit() {
+    setFitOpen(true)
+  }
+
+  const images = p.images
+  const current = images[activeImg]
+
   return (
-    <>
-      <div className="product">
-        <Gallery
-          label={productName(item, lang)}
-          slides={[
-            <Flat key="flat" p={item} />,
-            <Photo key="model" frame={item.frame} sizes="(max-width: 740px) 100vw, 53vw" eager />,
-          ]}
-          thumbs={[
-            { label: t('Studio', 'ستوديو'), node: <Flat p={item} /> },
-            { label: t('On model', 'على الموديل'), node: <Photo frame={item.frame} sizes="120px" /> },
-          ]}
-        />
-        <section>
-          <p className="breadcrumb">
-            <Link to={item.drop01 ? '/shop/drop-01' : '/shop/' + item.category}>
-              {item.drop01 ? 'DROP 01' : item.line === 'Women' ? t('Women', 'حريمي') : t('Men', 'رجالي')}
-            </Link>
-            {' / '}
-            <span>{productColor(item, lang)}</span>
-          </p>
-
-          <h1>{productName(item, lang)}</h1>
-
-          <div className="row product-price-row">
-            <span className="tabular product-price">{money(item.price, lang)}</span>
-            {soldOut ? (
-              <span className="stock-note sold-out">{t('Sold out', 'نفدت الكمية')}</span>
-            ) : lowStock ? (
-              <span className="pdp-selling-fast">
-                <img src="/mark.svg" alt="" width="14" height="13" className="pdp-fast-mark" />
-                <strong>{t('SELLING FAST', 'بيخلص بسرعة')}</strong>
-                <span>
-                  {size
-                    ? t('Only ' + item.stock + ' left in ' + size, 'متبقي ' + item.stock + ' فقط في ' + size)
-                    : t('Only ' + item.stock + ' left', 'متبقي ' + item.stock + ' فقط')}
-                </span>
+    <section className="product-page">
+      <div className="gallery">
+        <div className="stage">
+          {current ? (
+            <motion.img
+              key={current.url + activeImg}
+              src={current.url}
+              alt={current.altText || productName(p, lang)}
+              initial={{ opacity: 0 }}
+              animate={{ opacity: 1 }}
+              transition={{ duration: 0.35 }}
+            />
+          ) : (
+            <ProductShot p={p} eager />
+          )}
+          <div className="badges">
+            {p.drop01 && <span className="tag">DROP 01</span>}
+            {lowStock && (
+              <span className="tag low">
+                {t('Only ' + p.stock + ' left', 'متبقي ' + p.stock + ' فقط')}
               </span>
-            ) : (
-              <span className="muted">{t('In stock · Ready to ship', 'متوفر · جاهز للشحن')}</span>
+            )}
+            {compareAt && (
+              <span className="tag sale">
+                {t('SAVE ' + money(compareAt - p.price, lang), 'وفر ' + money(compareAt - p.price, lang))}
+              </span>
             )}
           </div>
-
-          <p className="pdp-free-ship">
-            {qualifiesDirectFree || remainingWithItem === 0
-              ? t(
-                  'Qualifies for free nationwide Bosta / Mylerz shipping.',
-                  'هذا الطلب مؤهل للشحن المجاني لكل محافظات مصر.',
-                )
-              : t(
-                  'Add ' + money(remainingWithItem, lang) + ' more after this piece for free nationwide shipping.',
-                  'أضف ' + money(remainingWithItem, lang) + ' إضافية بعد هذه القطعة للشحن المجاني.',
-                )}
-          </p>
-
-          <p>{productDesc(item, lang)}</p>
-
-          {altColors.length > 0 && (
-            <div className="swatches" aria-label={t('Other colors', 'ألوان أخرى')}>
-              <span className="muted">
-                {t('Color:', 'اللون:')} {productColor(item, lang)}
-              </span>
-              <div className="swatch-row">
-                <Link
-                  to={'/product/' + item.id}
-                  className="swatch active"
-                  style={{ background: item.swatchHex }}
-                  aria-current="page"
-                  aria-label={productName(item, lang) + ' — ' + productColor(item, lang)}
-                  title={productColor(item, lang)}
-                />
-                {altColors.map((alt) => (
-                  <Link
-                    key={alt.id}
-                    to={'/product/' + alt.id}
-                    className="swatch"
-                    style={{ background: alt.swatchHex }}
-                    aria-label={productName(alt, lang) + ' — ' + productColor(alt, lang)}
-                    title={productName(alt, lang) + ' · ' + productColor(alt, lang)}
-                  />
-                ))}
-              </div>
+          {images.length > 0 && (
+            <div className="view-toggle" role="group" aria-label={t('Image view', 'طريقة العرض')}>
+              <button
+                type="button"
+                aria-pressed={view === 'studio'}
+                onClick={() => {
+                  setView('studio')
+                  setActiveImg(0)
+                }}
+              >
+                {t('Studio', 'ستوديو')}
+              </button>
+              <button
+                type="button"
+                aria-pressed={view === 'model'}
+                onClick={() => {
+                  setView('model')
+                  setActiveImg(images.length > 1 ? 1 : 0)
+                }}
+              >
+                {t('On model', 'على الموديل')}
+              </button>
             </div>
           )}
+        </div>
 
-          {item.sizes.length > 1 && (
-            <>
-              <div className="row size-header">
-                <span>{t('Select size', 'اختر المقاس')}</span>
-                <div className="size-actions">
-                  <button
-                    type="button"
-                    className="underline"
-                    onClick={() => setFinderOpen((v) => !v)}
-                  >
-                    {t('Size finder', 'مساعد المقاس')}
-                  </button>
-                  <button type="button" className="underline" onClick={() => open('sizes')}>
-                    {t('Size guide (cm)', 'جدول المقاسات')}
-                  </button>
-                </div>
-              </div>
+        {images.length > 1 && (
+          <div className="thumbs" role="group" aria-label={t('Product images', 'صور المنتج')}>
+            {images.map((image, index) => (
+              <button
+                key={image.url + index}
+                type="button"
+                className={activeImg === index ? 'active' : undefined}
+                aria-label={t('Show image ', 'اعرض صورة ') + (index + 1)}
+                onClick={() => setActiveImg(index)}
+              >
+                <img src={image.url} alt="" loading="lazy" />
+              </button>
+            ))}
+          </div>
+        )}
+      </div>
 
-              {finderOpen && (
-                <SizeFinder
-                  availableSizes={item.sizes}
-                  onSelectSize={(s) => {
-                    setSize(s)
-                    setError(false)
-                  }}
+      <div className="details">
+        <div className="crumb">
+          <Link to="/shop">{t('Shop', 'المتجر')}</Link>
+          <span>/</span>
+          <Link to={categoryPath(p.category)}>{p.category}</Link>
+          <span>/</span>
+          <span>{productName(p, lang)}</span>
+        </div>
+
+        <p className="kicker">
+          {p.drop01 ? 'DROP 01 · FW26/27' : p.line === 'Women' ? t('WOMEN', 'حريمي') : t('MEN', 'رجالي')}
+        </p>
+        <h1>{productName(p, lang)}</h1>
+
+        <div className="price-row">
+          <strong className="price tabular">{money(chosenPrice, lang)}</strong>
+          {chosenCompare && <s className="price-compare tabular">{money(chosenCompare, lang)}</s>}
+          {p.productType && <span className="muted">{p.productType}</span>}
+        </div>
+
+        <p className="desc">{productDesc(p, lang)}</p>
+
+        {colors.length > 0 && (
+          <div className="option-block">
+            <div className="row">
+              <span className="option-label">{t('Colour', 'اللون')}</span>
+              <span className="muted">{color || productColor(p, lang)}</span>
+            </div>
+            <div className="swatch-row">
+              {colors.map((c) => (
+                <button
+                  key={c}
+                  type="button"
+                  className={'swatch' + (color === c ? ' active' : undefined)}
+                  style={{ background: swatchHexFor(c) }}
+                  aria-label={c}
+                  aria-pressed={color === c}
+                  title={c}
+                  onClick={() => pickColor(c)}
                 />
-              )}
+              ))}
+            </div>
+          </div>
+        )}
 
-              <div className="sizes" role="group" aria-label={t('Size', 'المقاس')}>
-                {item.sizes.map((s) => (
+        {p.sizes.length > 1 && (
+          <div className="option-block">
+            <div className="row">
+              <span className="option-label">{t('Size', 'المقاس')}</span>
+              <button type="button" className="size-finder-link underline" onClick={openFit}>
+                {t('Find my size', 'ساعدني أختار مقاسي')}
+              </button>
+            </div>
+            <div className="sizes" role="group" aria-label={t('Size', 'المقاس')}>
+              {p.sizes.map((s) => {
+                const available = validSizes.includes(s)
+                return (
                   <button
                     key={s}
                     type="button"
-                    disabled={soldOut}
+                    disabled={soldOut || !available}
                     aria-pressed={size === s}
+                    title={available ? undefined : t('Sold out', 'نفد الكمية')}
                     onClick={() => {
                       setSize(s)
-                      setError(false)
+                      setError(null)
                     }}
                   >
                     {s}
                   </button>
-                ))}
-              </div>
-            </>
-          )}
+                )
+              })}
+            </div>
+          </div>
+        )}
 
-          {error && (
-            <p className="error" role="alert">
-              {t('Please select a size.', 'من فضلك اختر المقاس الأول.')}
-            </p>
-          )}
+        {error && (
+          <p className="error" role="alert">
+            {error}
+          </p>
+        )}
 
-          <button ref={atcRef} type="button" className="solid" disabled={soldOut} onClick={submit}>
-            {soldOut ? t('Sold out', 'نفدت الكمية') : t('Add to bag', 'أضف للشنطة')}
+        <div className="buy-row">
+          <button type="button" className="solid" disabled={soldOut || cartBusy} onClick={addToBag}>
+            {soldOut
+              ? t('Sold out', 'نفدت الكمية')
+              : cartBusy
+                ? t('Adding…', 'جاري الإضافة…')
+                : t('Add to bag', 'أضف للشنطة')}
           </button>
-
-          <div className="pdp-trust-grid" aria-label={t('Delivery & guarantees', 'التوصيل والضمان')}>
-            <div>
-              <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="1.6" aria-hidden="true">
-                <path d="M5 10h14l-1.5 9h-11L5 10Z" />
-                <path d="M9 10V7a3 3 0 0 1 6 0v3" />
-              </svg>
-              <span>{t('Cash on Delivery · Inspect', 'معاينة قبل الدفع')}</span>
-            </div>
-            <div>
-              <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="1.6" aria-hidden="true">
-                <path d="M3 7h11v9H3zM14 10h4l3 3v3h-7z" />
-                <circle cx="7.5" cy="17.5" r="1.5" />
-                <circle cx="17.5" cy="17.5" r="1.5" />
-              </svg>
-              <span>{t('1–4 Days · Bosta / Mylerz', '1–4 أيام · بوسطة ومايلرز')}</span>
-            </div>
-            <div>
-              <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="1.6" aria-hidden="true">
-                <path d="M4 12a8 8 0 0 1 13.7-5.6L20 9" />
-                <path d="M20 4v5h-5" />
-                <path d="M20 12a8 8 0 0 1-13.7 5.6L4 15" />
-                <path d="M4 20v-5h5" />
-              </svg>
-              <span>{t('14-Day Easy Exchange', 'استبدال خلال 14 يوم')}</span>
-            </div>
-          </div>
-
-          <div className="pdp-payments" aria-label={t('Accepted payments', 'طرق الدفع المتاحة')}>
-            <span>Visa</span>
-            <span>Mastercard</span>
-            <span>Meeza</span>
-            <span>InstaPay</span>
-            <span>Vodafone Cash</span>
-          </div>
-
-          {fitScore && (
-            <div className="fit-scale" aria-label={t('Fit scale', 'مقياس المقاس والقَصّة')}>
-              <span className="fit-scale-title">{t('Fit', 'القَصّة')}</span>
-              <div className="fit-scale-bar" aria-hidden="true">
-                {[1, 2, 3, 4, 5].map((n) => (
-                  <i key={n} className={n === fitScore ? 'active' : undefined} />
-                ))}
-              </div>
-              <div className="fit-scale-labels">
-                <span>{t('Small', 'ضيّق')}</span>
-                <span>{t('True to size', 'مظبوط')}</span>
-                <span>{t('Boxy / Large', 'واسع')}</span>
-              </div>
-            </div>
-          )}
-
-          <details open>
-            <summary>
-              {t('Materials & fit', 'الخامة والقَصّة')}
-              <Icon name="plus" />
-            </summary>
-            <p>{productDetail(item, lang)}</p>
-          </details>
-
-          <button type="button" className="service" onClick={() => open('shipping')}>
-            {t('Shipping, COD & returns', 'الشحن، المعاينة والاستبدال')}
-            <Icon name="plus" />
-          </button>
-        </section>
-      </div>
-
-      <Heading title={t('Complete the look', 'أكمل اللوك')} to="/shop/drop-01">
-        {t('Shop Drop 01', 'تسوّق دروب 01')}
-      </Heading>
-      <Grid items={selectPieces(uniqueLook)} onQuickView={openQuickView} onQuickAdd={add} />
-
-      {showStickyAtc && (
-        <div className="sticky-atc" role="region" aria-label={t('Quick add', 'إضافة سريعة')}>
-          <div className="sticky-atc-meta">
-            <strong>{productName(item, lang)}</strong>
-            <span className="tabular">{money(item.price, lang)}</span>
-          </div>
           <button
             type="button"
-            className="solid"
+            className="outline-btn"
             disabled={soldOut}
-            onClick={() => {
-              if (!size && item.sizes.length > 1) {
-                atcRef.current?.scrollIntoView({ behavior: 'smooth', block: 'center' })
-                setError(true)
-                return
-              }
-              submit()
-            }}
+            onClick={() => openQuickView(p)}
           >
-            {soldOut
-              ? t('Sold out', 'نفدت')
-              : size
-                ? t('Add · ' + size, 'أضف · ' + size)
-                : t('Select size', 'اختر المقاس')}
+            <Icon name="upRight" />
+            {t('Quick view', 'نظرة سريعة')}
           </button>
         </div>
+
+        <ul className="perks">
+          <li>{t('Cash on delivery: open & inspect before paying', 'الدفع عند الاستلام: افتح وعاين قبل ما تدفع')}</li>
+          <li>{t('Card / InstaPay / wallet options at Shopify checkout', 'كارت / إنستاباي / محافظ عند الدفع على Shopify')}</li>
+          <li>{t('Ships to all 27 governorates with Bosta & Mylerz (1–4 days)', 'شحن لكل الـ 27 محافظة مع بوسطة ومايلرز (1–4 أيام)')}</li>
+          <li>{t('14-day exchange and return on unworn pieces with tags', 'استبدال واسترجاع خلال 14 يوم للقطع غير المستخدمة بالتاج')}</li>
+        </ul>
+
+        <div className="accordion">
+          <div className="acc-item">
+            <button
+              type="button"
+              aria-expanded={fitOpen}
+              onClick={() => setFitOpen((v) => !v)}
+            >
+              <span>{t('Fit & sizing', 'المقاس والقَصّة')}</span>
+              <Icon name={fitOpen ? 'minus' : 'plus'} />
+            </button>
+            {fitOpen && (
+              <div className="acc-body">
+                {fitScale ? (
+                  <>
+                    <p className="muted">
+                      {fitScale >= 4
+                        ? t('Relaxed, boxy fit. Between sizes? Size down for a cleaner line.', 'قَصّة مريحة وواسعة. بين مقاسين؟ اختار الأصغر للبس مظبوط.')
+                        : t('True to size with a comfortable drape. Take your usual size.', 'المقاس مظبوط وواسع شوية. خد مقاسك المعتاد.'))
+                    </p>
+                    <div className="fit-scale" aria-label={t('Fit scale', 'مقياس القَصّة')}>
+                      {[1, 2, 3, 4, 5].map((n) => (
+                        <span key={n} className={n <= fitScale ? 'on' : undefined} />
+                      ))}
+                      <small>{t('Slim → Oversized', 'ضيق ← واسع')}</small>
+                    </div>
+                  </>
+                ) : (
+                  <p className="muted">{t('One size piece. Check the measurements table in the footer.', 'قطعة بمقاس واحد. راجع جدول المقاسات في الفوتر.')}</p>
+                )}
+              </div>
+            )}
+          </div>
+
+          <div className="acc-item">
+            <button
+              type="button"
+              aria-expanded={true}
+              onClick={() => descRef.current?.scrollIntoView({ behavior: 'smooth', block: 'center' })}
+            >
+              <span>{t('Details & care', 'التفاصيل والعناية')}</span>
+              <Icon name="plus" />
+            </button>
+            <div className="acc-body" ref={descRef}>
+              <p className="muted">{hasDetail ? detail : productDesc(p, lang)}</p>
+              <p className="muted">
+                {t(
+                  'Cold wash inside out. Do not tumble dry. Iron on low heat.',
+                  'غسيل بمية باردة مقلوب. ممنوع المجفف. كوي على حرارة منخفضة.',
+                )}
+              </p>
+            </div>
+          </div>
+        </div>
+      </div>
+
+      {related.length > 0 && (
+        <div className="related">
+          <div className="row related-head">
+            <h2>{t('Complete the look', 'كمّل اللوك')}</h2>
+            <Link to="/shop" className="arrow">
+              {t('All pieces', 'كل القطع')}
+              <Icon name="upRight" />
+            </Link>
+          </div>
+          <div className="card-grid">
+            {related.map((item) => (
+              <ProductCard key={item.id} p={item} onQuickView={() => openQuickView(item)} />
+            ))}
+          </div>
+        </div>
       )}
-    </>
+
+      {fitOpen && (
+        <FitModal
+          product={p}
+          onClose={() => setFitOpen(false)}
+          onSelectSize={(nextSize, nextColor) => {
+            if (nextColor && colors.includes(nextColor)) setColor(nextColor)
+            setSize(nextSize)
+            setError(null)
+            setFitOpen(false)
+          }}
+        />
+      )}
+    </section>
+  )
+}
+
+function FitModal({
+  product,
+  onClose,
+  onSelectSize,
+}: {
+  product: Product
+  onClose: () => void
+  onSelectSize: (size: string, color?: string) => void
+}) {
+  const { lang, t } = useI18n()
+  const ref = useRef<HTMLDialogElement>(null)
+  const [height, setHeight] = useState(175)
+  const [weight, setWeight] = useState(72)
+  const [fit, setFit] = useState<'slim' | 'regular' | 'oversized'>('regular')
+
+  useEffect(() => {
+    const dialog = ref.current
+    if (dialog && !dialog.open) dialog.showModal()
+  }, [])
+
+  const index = (weight - 50) * 0.1 + (height - 160) * 0.045 + (fit === 'slim' ? -0.7 : fit === 'oversized' ? 0.85 : 0)
+  const standard: ('XS' | 'S' | 'M' | 'L' | 'XL')[] = ['XS', 'S', 'M', 'L', 'XL']
+  const recommended = index < 0.7 ? 'XS' : index < 1.85 ? 'S' : index < 3.15 ? 'M' : index < 4.45 ? 'L' : 'XL'
+  const size = standard.find((s) => s === recommended && availableSizes(product).includes(s)) ?? availableSizes(product)[0] ?? product.sizes[0]
+
+  return (
+    <dialog
+      ref={ref}
+      className="center-modal fit-modal"
+      aria-labelledby="fit-title"
+      onCancel={(e) => {
+        e.preventDefault()
+        onClose()
+      }}
+      onClick={(e) => {
+        if (e.target === e.currentTarget) onClose()
+      }}
+    >
+      <div className="modal-shell">
+        <div className="drawer-title row">
+          <h2 id="fit-title">{t('Find your size', 'ساعدني أختار مقاسي')}</h2>
+          <button type="button" aria-label={t('Close', 'إغلاق')} onClick={onClose}>
+            <Icon name="close" />
+          </button>
+        </div>
+        {availableSizes(product).length === 0 ? (
+          <p className="muted">{t('This piece is sold out in all sizes.', 'القطعة دي نفدت في كل المقاسات.')}</p>
+        ) : (
+          <>
+            <label className="fit-field">
+              <span>
+                {t('Height', 'الطول')} <strong className="tabular">{height} cm</strong>
+              </span>
+              <input type="range" min={150} max={200} value={height} onChange={(e) => setHeight(Number(e.target.value))} />
+            </label>
+            <label className="fit-field">
+              <span>
+                {t('Weight', 'الوزن')} <strong className="tabular">{weight} kg</strong>
+              </span>
+              <input type="range" min={45} max={120} value={weight} onChange={(e) => setWeight(Number(e.target.value))} />
+            </label>
+            <div className="fit-field">
+              <span>{t('Fit preference', 'القَصّة المفضلة')}</span>
+              <div className="segmented" role="group" aria-label={t('Fit preference', 'القَصّة المفضلة')}>
+                {(['slim', 'regular', 'oversized'] as const).map((option) => (
+                  <button
+                    key={option}
+                    type="button"
+                    aria-pressed={fit === option}
+                    onClick={() => setFit(option)}
+                  >
+                    {option === 'slim'
+                      ? t('Slim', 'ضيق')
+                      : option === 'regular'
+                        ? t('Regular', 'عادي')
+                        : t('Oversized', 'واسع')}
+                  </button>
+                ))}
+              </div>
+            </div>
+            <p className="fit-result" role="status">
+              {t('Recommended size', 'المقاس المقترح')}: <strong>{size}</strong>
+            </p>
+            <div className="modal-actions">
+              <button
+                type="button"
+                className="solid"
+                onClick={() => {
+                  const firstColor = colorValues(product).find((c) => availableSizesForColor(product, c).includes(size))
+                  onSelectSize(size, firstColor)
+                }}
+              >
+                {t('Select size ' + size, 'اختر مقاس ' + size)}
+              </button>
+              <button type="button" className="outline-btn" onClick={onClose}>
+                {t('Close', 'إغلاق')}
+              </button>
+            </div>
+          </>
+        )}
+      </div>
+    </dialog>
   )
 }
 
 export function Checkout() {
-  const {
-    lines,
-    total,
-    clear,
-    promoCode,
-    setPromoCode,
-    governorate,
-    setGovernorate,
-    area,
-    setArea,
-  } = useStore()
   const { lang, t } = useI18n()
+  const { lines, subtotal, total, totalQuantity, discountCodes, checkoutUrl, cartStatus, cartError, refreshCart, cartBusy, changeLine } = useStore()
 
-  const [fullName, setFullName] = useState('')
-  const [phone, setPhone] = useState('')
-  const [address, setAddress] = useState('')
-  const [paymentMethod, setPaymentMethod] = useState<PaymentMethodId>('cod')
-  const [walletPhone, setWalletPhone] = useState('')
-  const [promoInput, setPromoInput] = useState(promoCode)
-  const [promoFeedback, setPromoFeedback] = useState('')
-  const [errors, setErrors] = useState<CheckoutErrors>({})
-  const [receipt, setReceipt] = useState<{
-    ref: string
-    name: string
-    phone: string
-    govLabel: string
-    area: string
-    address: string
-    eta: string
-    paymentLabel: string
-    totals: ReturnType<typeof calculateOrderTotals>
-  } | null>(null)
+  const deliveryStates = useMemo(() => {
+    const pool = [CAPSULES[0].featuredId, CAPSULES[1].featuredId, CAPSULES[2].featuredId, 'gust', 'drift', 'drop']
+    return pool.slice(0, 4)
+  }, [])
 
-  const totals = calculateOrderTotals(total, promoCode, governorate)
-
-  function handleApplyPromo() {
-    const res = applyPromoCode(promoInput, total)
-    if (res.valid) {
-      setPromoCode(res.code)
-      setPromoInput(res.code)
-      setPromoFeedback(
-        t('Applied ' + res.code + ' (−10%)', 'تم تطبيق كود ' + res.code + ' (خصم 10%)'),
-      )
-    } else if (res.reason === 'empty') {
-      setPromoCode('')
-      setPromoFeedback('')
-    } else {
-      setPromoFeedback(
-        t('Invalid code. Try NERVE10 or DROP10.', 'الكود غير صحيح. جرّب NERVE10 أو DROP10.'),
-      )
-    }
-  }
-
-  function handleSubmit(e: FormEvent) {
-    e.preventDefault()
-    const nextErrors = validateCheckoutForm(
-      {
-        fullName,
-        phone,
-        governorate,
-        area,
-        address,
-        paymentMethod,
-        walletPhone,
-      },
-      lang,
-    )
-    setErrors(nextErrors)
-    if (Object.keys(nextErrors).length > 0) return
-
-    const methodObj = PAYMENT_METHODS.find((m) => m.id === paymentMethod) ?? PAYMENT_METHODS[0]
-    setReceipt({
-      ref: generateOrderRef(),
-      name: fullName.trim(),
-      phone: phone.trim(),
-      govLabel: lang === 'ar' ? totals.governorate.nameAr : totals.governorate.name,
-      area: area.trim(),
-      address: address.trim(),
-      eta: lang === 'ar' ? totals.etaAr : totals.eta,
-      paymentLabel: lang === 'ar' ? methodObj.labelAr : methodObj.label,
-      totals,
-    })
-    clear()
-  }
-
-  if (receipt) {
+  if (cartStatus === 'unconfigured') {
     return (
-      <div className="checkout order-receipt">
-        <article>
-          <p className="receipt-kicker">
-            {t('Order preview · ', 'معاينة طلب · ')}#{receipt.ref}
-          </p>
-          <h1>{t('Order saved', 'تم حفظ الطلب')}</h1>
-          <p>
-            {t(
-              'Thank you, ' + receipt.name + '. This is a local storefront preview before Shopify & Paymob are connected—no live charge or courier dispatch occurred.',
-              'شكراً يا ' + receipt.name + '. دي معاينة محلية قبل ربط Shopify وبوابة الدفع — مفيش خصم أو شحن فعلي تم.',
-            )}
-          </p>
-          <dl className="receipt-list">
-            <div>
-              <dt>{t('Deliver to', 'التوصيل إلى')}</dt>
-              <dd>
-                {receipt.govLabel} — {receipt.area}, {receipt.address}
-              </dd>
-            </div>
-            <div>
-              <dt>{t('Mobile', 'الموبايل')}</dt>
-              <dd className="tabular">{receipt.phone}</dd>
-            </div>
-            <div>
-              <dt>{t('Courier & ETA', 'شركة الشحن والمدة')}</dt>
-              <dd>
-                {t('Bosta / Mylerz · ', 'بوسطة / مايلرز · ')}
-                {receipt.eta}
-              </dd>
-            </div>
-            <div>
-              <dt>{t('Payment', 'طريقة الدفع')}</dt>
-              <dd>{receipt.paymentLabel}</dd>
-            </div>
-            {receipt.totals.discount > 0 && (
-              <div>
-                <dt>
-                  {t('Discount', 'الخصم')} ({receipt.totals.promoCode})
-                </dt>
-                <dd className="tabular">−{money(receipt.totals.discount, lang)}</dd>
-              </div>
-            )}
-            <div>
-              <dt>{t('Shipping', 'الشحن')}</dt>
-              <dd className="tabular">
-                {receipt.totals.isFreeShipping
-                  ? t('Free', 'مجاني')
-                  : money(receipt.totals.shippingFee, lang)}
-              </dd>
-            </div>
-            <div className="receipt-total">
-              <dt>{t('Total', 'الإجمالي')}</dt>
-              <dd className="tabular">{money(receipt.totals.total, lang)}</dd>
-            </div>
-          </dl>
-          <Link className="underline" to="/shop">
-            {t('Continue shopping', 'كمّل تسوّق')}
-          </Link>
-        </article>
-      </div>
-    )
-  }
-
-  if (!lines.length) {
-    return (
-      <div className="empty">
-        <h1>{t('Your bag is empty', 'شنطتك فاضية')}</h1>
-        <div className="bag-empty-links">
-          <Link className="underline" to="/shop/drop-01">
-            {t('Shop Drop 01', 'تسوّق دروب 01')}
-          </Link>
-          <Link className="underline" to="/wardrobe">
-            {t('Open Fit Room', 'افتح غرفة التنسيق')}
-          </Link>
-          <Link className="underline" to="/shop">
-            {t('Shop all pieces', 'كل المنتجات')}
-          </Link>
+      <section className="checkout-page shopify-checkout">
+        <div className="page-head">
+          <p className="kicker">CHECKOUT</p>
+          <h1>{t('Checkout', 'إتمام الطلب')}</h1>
         </div>
-      </div>
+        <ShopifySetupNotice />
+      </section>
+    )
+  }
+
+  if (cartStatus === 'loading' && !lines.length) {
+    return (
+      <section className="checkout-page shopify-checkout">
+        <div className="page-head">
+          <p className="kicker">CHECKOUT</p>
+          <h1>{t('Checkout', 'إتمام الطلب')}</h1>
+        </div>
+        <div className="shop-loading" role="status">
+          <span className="shop-spinner" aria-hidden="true" />
+          <p>{t('Loading your bag…', 'جاري تحميل الشنطة…')}</p>
+        </div>
+      </section>
+    )
+  }
+
+  if (cartStatus === 'error' && !lines.length) {
+    return (
+      <section className="checkout-page shopify-checkout">
+        <div className="page-head">
+          <p className="kicker">CHECKOUT</p>
+          <h1>{t('Checkout', 'إتمام الطلب')}</h1>
+        </div>
+        <div className="shop-setup shop-error" role="alert">
+          <p className="shop-setup-kicker">{t('Shopify request failed', 'تعذّر الاتصال بـ Shopify')}</p>
+          <h2>{t('We could not load your bag right now.', 'مش قادرين نحمّل الشنطة حالياً.')}</h2>
+          {cartError && <p className="shop-setup-lead">{cartError}</p>}
+          <button type="button" className="solid" onClick={refreshCart}>
+            {t('Try again', 'حاول تاني')}
+          </button>
+        </div>
+      </section>
     )
   }
 
   return (
-    <div className="checkout">
-      <h1>{t('Checkout', 'إتمام الطلب')}</h1>
-      <div>
-        <form className="checkout-form" onSubmit={handleSubmit} noValidate>
-          <h2>{t('Delivery details (Egypt)', 'بيانات التوصيل (مصر فقط)')}</h2>
-
-          <div className="field-row">
-            <div className="field">
-              <label htmlFor="co-name">{t('Full name', 'الاسم بالكامل')}</label>
-              <input
-                id="co-name"
-                value={fullName}
-                onChange={(e) => setFullName(e.target.value)}
-                aria-invalid={Boolean(errors.fullName)}
-                placeholder={t('e.g. Omar Hassan', 'مثال: عمر حسن')}
-              />
-              {errors.fullName && <span className="field-error">{errors.fullName}</span>}
-            </div>
-            <div className="field">
-              <label htmlFor="co-phone">{t('Egyptian mobile', 'رقم الموبايل المصري')}</label>
-              <input
-                id="co-phone"
-                type="tel"
-                value={phone}
-                onChange={(e) => setPhone(e.target.value)}
-                aria-invalid={Boolean(errors.phone)}
-                placeholder="010 1234 5678"
-              />
-              {errors.phone && <span className="field-error">{errors.phone}</span>}
-            </div>
-          </div>
-
-          <div className="field-row">
-            <div className="field">
-              <label htmlFor="co-gov">{t('Governorate (27)', 'المحافظة (27)')}</label>
-              <select
-                id="co-gov"
-                value={governorate}
-                onChange={(e) => setGovernorate(e.target.value)}
-              >
-                {EGYPT_GOVERNORATES.map((g) => (
-                  <option key={g.code} value={g.code}>
-                    {lang === 'ar' ? g.nameAr : g.name}
-                  </option>
-                ))}
-              </select>
-              {errors.governorate && <span className="field-error">{errors.governorate}</span>}
-            </div>
-            <div className="field">
-              <label htmlFor="co-area">{t('District / area', 'المنطقة / الحي')}</label>
-              <input
-                id="co-area"
-                value={area}
-                onChange={(e) => setArea(e.target.value)}
-                aria-invalid={Boolean(errors.area)}
-                placeholder={t('e.g. Zamalek, Maadi, Smouha', 'مثال: الزمالك، المعادي، سموحة')}
-              />
-              {errors.area && <span className="field-error">{errors.area}</span>}
-            </div>
-          </div>
-
-          <div className="field">
-            <label htmlFor="co-address">{t('Street, building & apartment', 'الشارع ورقم العمارة والشقة')}</label>
-            <input
-              id="co-address"
-              value={address}
-              onChange={(e) => setAddress(e.target.value)}
-              aria-invalid={Boolean(errors.address)}
-              placeholder={t('26 July St, Bldg 14, Apt 6', 'شارع 26 يوليو، عمارة 14، شقة 6')}
-            />
-            {errors.address && <span className="field-error">{errors.address}</span>}
-          </div>
-
-          <fieldset className="payment-list">
-            <legend>{t('Payment method', 'طريقة الدفع')}</legend>
-            {PAYMENT_METHODS.map((m) => (
-              <label key={m.id} className="payment-option">
-                <input
-                  type="radio"
-                  name="payment"
-                  checked={paymentMethod === m.id}
-                  onChange={() => setPaymentMethod(m.id)}
-                />
-                <div>
-                  <strong>{lang === 'ar' ? m.labelAr : m.label}</strong>
-                  <span>{lang === 'ar' ? m.noteAr : m.note}</span>
-                </div>
-              </label>
-            ))}
-          </fieldset>
-
-          {paymentMethod === 'vodafone_cash' && (
-            <div className="field">
-              <label htmlFor="co-wallet">{t('Vodafone Cash wallet number', 'رقم محفظة فودافون كاش')}</label>
-              <input
-                id="co-wallet"
-                type="tel"
-                value={walletPhone}
-                onChange={(e) => setWalletPhone(e.target.value)}
-                aria-invalid={Boolean(errors.walletPhone)}
-                placeholder="010 1234 5678"
-              />
-              {errors.walletPhone && <span className="field-error">{errors.walletPhone}</span>}
-            </div>
+    <section className="checkout-page shopify-checkout">
+      <div className="page-head">
+        <p className="kicker">{t('CHECKOUT', 'إتمام الطلب')}</p>
+        <h1>{t('Your bag', 'شنطتك')}</h1>
+        <p className="lede">
+          {t(
+            'Review your pieces, then continue to the secure Shopify checkout.',
+            'راجع قطعك، وبعدين كمّل على صفحة الدفع الآمنة بتاعة Shopify.',
           )}
+        </p>
+      </div>
 
-          <p className="checkout-disclaimer muted">
-            {t(
-              'Flat EGP ' + FLAT_SHIPPING_FEE + ' nationwide via Bosta / Mylerz (free above EGP ' + FREE_SHIPPING_THRESHOLD.toLocaleString('en-US') + '). Preview only — no real payment is processed yet.',
-              'شحن موحّد ' + FLAT_SHIPPING_FEE + ' ج.م لكل مصر عبر بوسطة / مايلرز (مجاني فوق ' + FREE_SHIPPING_THRESHOLD.toLocaleString('en-US') + ' ج.م). معاينة فقط لحين ربط بوابة الدفع.',
-            )}
+      {!lines.length ? (
+        <div className="checkout-redirect">
+          <h2>{t('Your bag is empty.', 'شنطتك فاضية.')}</h2>
+          <p className="muted">
+            {t('Add a piece first, then come back here to check out.', 'ضيف قطعة الأول، وبعدين ارجع هنا لإتمام الطلب.')}
           </p>
-
-          <button type="submit" className="solid">
-            {t('Place order preview · ', 'تأكيد معاينة الطلب · ')}
-            {money(totals.total, lang)}
-          </button>
-        </form>
-
-        <aside className="order-summary">
-          <h2>{t('Order summary', 'ملخص الطلب')}</h2>
-          <div className="bag-lines">
-            {lines.map((line) => (
-              <div key={line.product.id + line.size} className="line">
-                <Flat p={line.product} />
-                <div>
-                  <strong>{productName(line.product, lang)}</strong>
-                  <p>
-                    {productColor(line.product, lang)} · {line.size} × {line.qty}
-                  </p>
+          <Link to="/shop" className="solid checkout-shopify-btn">
+            {t('Shop all pieces', 'تصفح كل القطع')}
+          </Link>
+        </div>
+      ) : (
+        <div className="checkout-grid">
+          <div className="checkout-form">
+            <div className="bag-lines">
+              {lines.map((line) => (
+                <div key={line.id} className="line">
+                  {line.image ? (
+                    <img className="flat" src={line.image} alt={line.product ? productName(line.product, lang) : line.title} loading="lazy" />
+                  ) : (
+                    <span className="product-no-image" role="img" aria-label={line.title}>
+                      <img src="/mark.svg" alt="" width="44" height="40" />
+                    </span>
+                  )}
+                  <div>
+                    <strong>{line.product ? productName(line.product, lang) : line.title}</strong>
+                    <p>{line.optionsText || line.variantTitle}</p>
+                    {!line.availableForSale && (
+                      <p className="line-warning">{t('No longer available', 'مش متاح حالياً')}</p>
+                    )}
+                    <div className="stepper">
+                      <button
+                        type="button"
+                        disabled={cartBusy}
+                        aria-label={t('Decrease quantity', 'تقليل الكمية')}
+                        onClick={() => changeLine(line.id, line.qty - 1)}
+                      >
+                        <Icon name="minus" />
+                      </button>
+                      <span className="tabular">{line.qty}</span>
+                      <button
+                        type="button"
+                        disabled={cartBusy}
+                        aria-label={t('Increase quantity', 'زيادة الكمية')}
+                        onClick={() => changeLine(line.id, line.qty + 1)}
+                      >
+                        <Icon name="plus" />
+                      </button>
+                    </div>
+                  </div>
+                  <div>
+                    <span className="tabular">{money(line.lineTotal, lang)}</span>
+                    <button type="button" className="underline" disabled={cartBusy} onClick={() => changeLine(line.id, 0)}>
+                      {t('Remove', 'حذف')}
+                    </button>
+                  </div>
                 </div>
-                <span className="tabular">{money(line.product.price * line.qty, lang)}</span>
-              </div>
-            ))}
+              ))}
+            </div>
           </div>
 
-          <form
-            className="promo-inline"
-            onSubmit={(e) => {
-              e.preventDefault()
-              handleApplyPromo()
-            }}
-          >
-            <input
-              aria-label={t('Promo code', 'كود الخصم')}
-              placeholder={t('Promo code (NERVE10 / DROP10)', 'كود الخصم (NERVE10 / DROP10)')}
-              value={promoInput}
-              onChange={(e) => setPromoInput(e.target.value)}
-            />
-            <button type="submit">{t('Apply', 'تطبيق')}</button>
-          </form>
-          {promoFeedback && <p className="promo-msg">{promoFeedback}</p>}
-
-          <dl className="summary-totals">
-            <div>
-              <dt>{t('Subtotal', 'المجموع الفرعي')}</dt>
-              <dd className="tabular">{money(totals.subtotal, lang)}</dd>
+          <aside className="summary checkout-summary">
+            <h3>{t('Order summary', 'ملخص الطلب')}</h3>
+            <div className="row">
+              <span className="muted">{t('Items', 'القطع')}</span>
+              <span className="tabular">{totalQuantity}</span>
             </div>
-            {totals.discount > 0 && (
-              <div className="discount-row">
-                <dt>
-                  {t('Promo', 'خصم')} ({totals.promoCode})
-                </dt>
-                <dd className="tabular">−{money(totals.discount, lang)}</dd>
+            <div className="row">
+              <span className="muted">{t('Subtotal', 'المجموع')}</span>
+              <span className="tabular">{money(subtotal, lang)}</span>
+            </div>
+            {discountCodes.length > 0 && (
+              <div className="row discount-row">
+                <span>{t('Discount code', 'كود الخصم')}</span>
+                <span className="tabular">{discountCodes.join(', ')}</span>
               </div>
             )}
-            <div>
-              <dt>
-                {t('Shipping', 'الشحن')} ({lang === 'ar' ? totals.governorate.nameAr : totals.governorate.name})
-              </dt>
-              <dd className="tabular">
-                {totals.isFreeShipping ? t('Free', 'مجاني') : money(totals.shippingFee, lang)}
-              </dd>
+            <div className="row">
+              <span className="muted">{t('Shipping & taxes', 'الشحن والضرائب')}</span>
+              <span>{t('Calculated at checkout', 'تتحسب عند الدفع')}</span>
             </div>
-            <div>
-              <dt>{t('Estimated delivery', 'مدة التوصيل المتوقعة')}</dt>
-              <dd>{lang === 'ar' ? totals.etaAr : totals.eta}</dd>
+            <div className="row total">
+              <strong>{t('Total', 'الإجمالي')}</strong>
+              <strong className="tabular">{money(total, lang)}</strong>
             </div>
-            <div className="summary-grand">
-              <dt>{t('Total', 'الإجمالي')}</dt>
-              <dd className="tabular">{money(totals.total, lang)}</dd>
-            </div>
-          </dl>
-        </aside>
+            {checkoutUrl ? (
+              <a className="solid checkout-shopify-btn" href={checkoutUrl}>
+                {cartBusy
+                  ? t('Updating bag…', 'جاري تحديث الشنطة…')
+                  : t('Continue to Shopify checkout', 'كمّل على صفحة الدفع في Shopify')}
+              </a>
+            ) : (
+              <button type="button" className="solid checkout-shopify-btn" disabled>
+                {t('Checkout unavailable', 'الدفع مش متاح')}
+              </button>
+            )}
+            <p className="muted checkout-note">
+              {t(
+                'Secure payment, discount codes and shipping are handled by Shopify. Card, InstaPay and cash on delivery (open & inspect) options appear there.',
+                'الدفع الآمن وأكواد الخصم والشحن بيتظبطوا على Shopify. فيزا وإنستاباي والدفع عند الاستلام (افتح وعاين) بيظهروا هناك.',
+              )}
+            </p>
+            <Link className="underline checkout-continue" to="/shop">
+              {t('Continue shopping', 'كمّل تسوّق')}
+            </Link>
+          </aside>
+        </div>
+      )}
+
+      <div className="checkout-reassure">
+        <div>
+          <strong>{t('Open & inspect', 'افتح وعاين')}</strong>
+          <span>{t('Cash on delivery available at Shopify checkout', 'الدفع عند الاستلام متاح عند الدفع على Shopify')}</span>
+        </div>
+        <div>
+          <strong>{t('27 governorates', '27 محافظة')}</strong>
+          <span>{t('Bosta & Mylerz delivery in 1–4 business days', 'توصيل بوسطة ومايلرز خلال 1–4 أيام عمل')}</span>
+        </div>
+        <div>
+          <strong>{t('14-day exchange', 'استبدال 14 يوم')}</strong>
+          <span>{t('Unworn pieces with tags', 'للقطع غير المستخدمة بالتاج')}</span>
+        </div>
       </div>
-    </div>
+
+      {deliveryStates.length === 0 && null}
+    </section>
   )
 }
