@@ -7,20 +7,15 @@ const CODES = ['NERVE10', 'DROP10'] as const
 
 export function CommunityModal({
   open,
-  activeCode,
   onClose,
-  onApplyCode,
 }: {
   open: boolean
-  activeCode: string
   onClose: () => void
-  onApplyCode: (code: string) => void
 }) {
   const ref = useRef<HTMLDialogElement>(null)
   const { t } = useI18n()
   const [selected, setSelected] = useState<(typeof CODES)[number]>('DROP10')
   const [copied, setCopied] = useState(false)
-  const [applied, setApplied] = useState(false)
 
   useDrawerMotion(ref, 'center')
 
@@ -29,12 +24,11 @@ export function CommunityModal({
     if (!dialog) return
     if (open && !dialog.open) {
       setCopied(false)
-      setApplied(activeCode === selected)
       dialog.showModal()
     } else if (!open && dialog.open) {
       dialog.close()
     }
-  }, [open, activeCode, selected])
+  }, [open])
 
   if (!open) return null
 
@@ -95,7 +89,6 @@ export function CommunityModal({
                 onClick={() => {
                   setSelected(c)
                   setCopied(false)
-                  setApplied(activeCode === c)
                 }}
               >
                 {c}
@@ -104,25 +97,18 @@ export function CommunityModal({
           </div>
           <div className="promo-card-meta">
             <span>{t('All 27 governorates · Bosta / Mylerz', 'الـ 27 محافظة · بوسطة / مايلرز')}</span>
-            <span>{t('Free shipping over EGP 3,500', 'شحن مجاني فوق 3,500 ج.م')}</span>
+            <span>{t('Enter the code at Shopify checkout', 'استخدم الكود عند الدفع على Shopify')}</span>
           </div>
         </div>
 
         <div className="modal-actions">
-          <button
-            type="button"
-            className="solid"
-            onClick={() => {
-              onApplyCode(selected)
-              setApplied(true)
-            }}
-          >
-            {applied
-              ? t(selected + ' applied to bag', 'تم تطبيق ' + selected + ' في الشنطة')
-              : t('Apply ' + selected + ' to bag', 'تطبيق ' + selected + ' في الشنطة')}
+          <button type="button" className="solid" onClick={handleCopy}>
+            {copied
+              ? t('Copied ' + selected, 'تم نسخ ' + selected)
+              : t('Copy code ' + selected, 'انسخ الكود ' + selected)}
           </button>
-          <button type="button" className="outline-btn" onClick={handleCopy}>
-            {copied ? t('Copied ' + selected, 'تم نسخ ' + selected) : t('Copy code', 'نسخ الكود')}
+          <button type="button" className="outline-btn" onClick={onClose}>
+            {t('Close', 'إغلاق')}
           </button>
         </div>
       </div>
