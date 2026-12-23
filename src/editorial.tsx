@@ -1,26 +1,25 @@
-import { useState } from 'react'
+import { useMemo, useState } from 'react'
 import { AnimatePresence, motion } from 'framer-motion'
 import { Link } from 'react-router-dom'
 import {
   CAPSULES,
-  DROP_01_IDS,
   SHOP_BY_CATEGORY,
   money,
-  product,
   productColor,
   productName,
-  selectPieces,
   type DropCategory,
   type Frame,
 } from './collection'
 import { EASE_EDITORIAL, HeroParallax, Reveal } from './components/MotionFX'
 import { FitRoomPromoBand } from './components/FitBuilder'
+import { CatalogState } from './components/ShopifySetup'
 import { useStore } from './main'
+import { useCatalog } from './shopify/catalog'
 import { useI18n } from './utils/i18n'
 import { Flat, Grid, Icon, Photo } from './ui'
 
 const dropTabs: { id: 'all' | DropCategory; en: string; ar: string }[] = [
-  { id: 'all', en: 'All (6)', ar: 'الكل (6)' },
+  { id: 'all', en: 'All', ar: 'الكل' },
   { id: 'hoodies', en: 'Hoodies & Zips', ar: 'هوديز وسوستة' },
   { id: 'tees', en: 'Heavyweight Tees', ar: 'تيشيرتات ثقيلة' },
   { id: 'knitwear', en: 'Knitwear', ar: 'تريكو' },
@@ -30,23 +29,31 @@ const dropTabs: { id: 'all' | DropCategory; en: string; ar: string }[] = [
 export function Home() {
   const { lang, t } = useI18n()
   const { openQuickView, openCommunity, add } = useStore()
+  const catalog = useCatalog()
   const [activeTab, setActiveTab] = useState<'all' | DropCategory>('all')
   const [capsuleIdx, setCapsuleIdx] = useState(0)
 
-  const dropItems = selectPieces(DROP_01_IDS)
+  const dropItems = useMemo(() => {
+    const drops = catalog.products.filter((p) => p.drop01)
+    const source = drops.length > 0 ? drops : catalog.products
+    return source.slice(0, 6)
+  }, [catalog.products])
   const visibleDrop =
     activeTab === 'all' ? dropItems : dropItems.filter((p) => p.category === activeTab)
 
   const capsule = CAPSULES[capsuleIdx]
-  const featured = product(capsule.featuredId) ?? dropItems[0]
+  const featured =
+    catalog.productByHandle(capsule.featuredId) ??
+    catalog.products.find((p) => p.category === capsule.category) ??
+    dropItems[0]
 
   const tickerText = [
     'DROP 01 · FW26/27',
     t('FROM CAIRO STREETS', 'من شوارع القاهرة'),
-    t('PAY BY CARD / INSTAPAY → FREE SHIPPING', 'ادفع كارت أو إنستاباي ← شحن مجاني'),
+    t('PAY BY CARD OR INSTAPAY AT CHECKOUT', 'ادفع كارت أو إنستاباي عند الدفع'),
     t('OPEN & INSPECT BEFORE PAYING', 'افتح وعاين قبل الاستلام'),
     t('27 GOVERNORATES · BOSTA & MYLERZ', '27 محافظة · بوسطة ومايلرز'),
-    t('CODE: NERVE10 · DROP10', 'كود: NERVE10 · DROP10'),
+    t('CODE: NERVE10 · DROP10 AT CHECKOUT', 'كود: NERVE10 · DROP10 عند الدفع'),
   ]
 
   return (
@@ -145,53 +152,72 @@ export function Home() {
               <h2>{t('Shop Drop 01', 'تسوّق دروب 01')}</h2>
             </div>
             <Link className="arrow" to="/shop/drop-01">
-              {t('View all 24 pieces', 'عرض الـ 24 قطعة')}
+              {t('View all pieces', 'عرض كل القطع')}
               <Icon name="upRight" />
             </Link>
           </div>
         </Reveal>
 
-        <div className="drop-tabs" role="tablist" aria-label={t('Filter Drop 01', 'تصفية دروب 01')}>
-          {dropTabs.map((tab) => {
-            const active = activeTab === tab.id
-            return (
-              <button
-                key={tab.id}
-                type="button"
-                role="tab"
-                className="drop-tab-btn"
-                aria-selected={active}
-                onClick={() => setActiveTab(tab.id)}
-              >
-                {t(tab.en, tab.ar)}
-                {active && (
-                  <motion.span
-                    layoutId="drop-tab-indicator"
-                    className="tab-underline"
-                    transition={{ type: 'spring', stiffness: 420, damping: 34 }}
-                  />
-                )}
-              </button>
-            )
-          })}
-        </div>
+        {catalog.status === 'ready' ? (
+          <>
+            <div className="drop-tabs" role="tablist" aria-label={t('Filter Drop 01', 'تصفية دروب 01')}>
+              {dropTabs.map((tab) => {
+                const active = activeTab === tab.id
+                const label =
+                  tab.id === 'all'
+                    ? t('All (' + dropItems.length + ')', 'الكل (' + dropItems.length + ')')
+                    : t(tab.en, tab.ar)
+                return (
+                  <button
+                    key={tab.id}
+                    type="button"
+                    role="tab"
+                    className="drop-tab-btn"
+                    aria-selected={active}
+                    onClick={() => setActiveTab(tab.id)}
+                  >
+                    {label}
+                    {active && (
+                      <motion.span
+                        layoutId="drop-tab-indicator"
+                        className="tab-underline"
+                        transition={{ type: 'spring', stiffness: 420, damping: 34 }}
+                      />
+                    )}
+                  </button>
+                )
+              })}
+            </div>
 
-        <AnimatePresence mode="wait">
-          <motion.div
-            key={activeTab}
-            initial={{ opacity: 0, y: 10 }}
-            animate={{ opacity: 1, y: 0 }}
-            exit={{ opacity: 0, y: -8 }}
-            transition={{ duration: 0.24, ease: EASE_EDITORIAL }}
-          >
-            <Grid
-              items={visibleDrop}
-              density="3"
-              onQuickView={openQuickView}
-              onQuickAdd={add}
-            />
-          </motion.div>
-        </AnimatePresence>
+            <AnimatePresence mode="wait">
+              <motion.div
+                key={activeTab}
+                initial={{ opacity: 0, y: 10 }}
+                animate={{ opacity: 1, y: 0 }}
+                exit={{ opacity: 0, y: -8 }}
+                transition={{ duration: 0.24, ease: EASE_EDITORIAL }}
+              >
+                {visibleDrop.length > 0 ? (
+                  <Grid
+                    items={visibleDrop}
+                    density="3"
+                    onQuickView={openQuickView}
+                    onQuickAdd={add}
+                  />
+                ) : (
+                  <p className="shop-empty-msg">
+                    {t(
+                      'No pieces in this edit yet. New drops appear here as soon as they are live in Shopify.',
+                      'لسه مفيش قطع في القسم ده. أي دروب جديد هيظهر هنا أول ما يكون متاح في Shopify.',
+                    )}
+                  </p>
+                )}
+              </motion.div>
+            </AnimatePresence>
+          </>
+        ) : (
+          <CatalogState />
+        )}
       </section>
 
       <section className="cat-section" id="categories">
@@ -209,22 +235,28 @@ export function Home() {
         </Reveal>
 
         <div className="cat-grid">
-          {SHOP_BY_CATEGORY.map((cat, idx) => (
-            <Reveal key={cat.id} delay={idx * 0.06}>
-              <Link to={'/shop/' + cat.id} className="cat-card">
-                <div className="cat-media">
-                  <Photo frame={cat.frame} sizes="(max-width:740px) 48vw, 25vw" />
-                  <div className="cat-scrim" aria-hidden="true" />
-                  <div className="cat-label">
-                    <strong>{t(cat.label, cat.labelAr)}</strong>
-                    <span className="tabular">
-                      {cat.count} {t('styles', 'قطع')}
-                    </span>
+          {SHOP_BY_CATEGORY.map((cat, idx) => {
+            const count =
+              catalog.status === 'ready' ? catalog.categoryProducts(cat.id).length : null
+            return (
+              <Reveal key={cat.id} delay={idx * 0.06}>
+                <Link to={'/shop/' + cat.id} className="cat-card">
+                  <div className="cat-media">
+                    <Photo frame={cat.frame} sizes="(max-width:740px) 48vw, 25vw" />
+                    <div className="cat-scrim" aria-hidden="true" />
+                    <div className="cat-label">
+                      <strong>{t(cat.label, cat.labelAr)}</strong>
+                      {count !== null && (
+                        <span className="tabular">
+                          {count} {t('styles', 'قطع')}
+                        </span>
+                      )}
+                    </div>
                   </div>
-                </div>
-              </Link>
-            </Reveal>
-          ))}
+                </Link>
+              </Reveal>
+            )
+          })}
         </div>
       </section>
 
@@ -291,32 +323,36 @@ export function Home() {
                 </Link>
               </div>
 
-              <article className="capsule-featured">
-                <div className="capsule-feat-img">
-                  <Flat p={featured} lazy />
-                </div>
-                <div className="capsule-feat-body">
-                  <span className="muted">{t('Featured piece', 'قطعة مميزة')}</span>
-                  <strong>{productName(featured, lang)}</strong>
-                  <div className="row">
-                    <span className="tabular">{money(featured.price, lang)}</span>
-                    <span className="muted">{productColor(featured, lang)}</span>
+              {featured ? (
+                <article className="capsule-featured">
+                  <div className="capsule-feat-img">
+                    <Flat p={featured} lazy />
                   </div>
-                  <div className="capsule-feat-actions">
-                    <motion.button
-                      type="button"
-                      className="solid"
-                      whileTap={{ scale: 0.96 }}
-                      onClick={() => openQuickView(featured)}
-                    >
-                      {t('Quick view', 'معاينة سريعة')}
-                    </motion.button>
-                    <Link to={'/product/' + featured.id} className="underline">
-                      {t('Details', 'التفاصيل')}
-                    </Link>
+                  <div className="capsule-feat-body">
+                    <span className="muted">{t('Featured piece', 'قطعة مميزة')}</span>
+                    <strong>{productName(featured, lang)}</strong>
+                    <div className="row">
+                      <span className="tabular">{money(featured.price, lang)}</span>
+                      <span className="muted">{productColor(featured, lang)}</span>
+                    </div>
+                    <div className="capsule-feat-actions">
+                      <motion.button
+                        type="button"
+                        className="solid"
+                        whileTap={{ scale: 0.96 }}
+                        onClick={() => openQuickView(featured)}
+                      >
+                        {t('Quick view', 'معاينة سريعة')}
+                      </motion.button>
+                      <Link to={'/product/' + featured.handle} className="underline">
+                        {t('Details', 'التفاصيل')}
+                      </Link>
+                    </div>
                   </div>
-                </div>
-              </article>
+                </article>
+              ) : catalog.status !== 'ready' ? (
+                <CatalogState compact />
+              ) : null}
             </div>
           </motion.div>
         </AnimatePresence>
@@ -330,8 +366,8 @@ export function Home() {
             <h2>{t('First drop access. Screenshot your code.', 'أولوية الوصول للدروب. صوّر الكود.')}</h2>
             <p className="community-lead">
               {t(
-                'Direct Cairo dispatch with Bosta & Mylerz, open-and-inspect COD across all 27 governorates, and 10% off your first Drop 01 order.',
-                'شحن مباشر من القاهرة مع بوسطة ومايلرز، معاينة الشحنة قبل الدفع في الـ 27 محافظة، وخصم 10% على أول طلب من دروب 01.',
+                'Direct Cairo dispatch with Bosta & Mylerz, open-and-inspect COD across all 27 governorates, and 10% off with the Drop 01 code at checkout.',
+                'شحن مباشر من القاهرة مع بوسطة ومايلرز، معاينة الشحنة قبل الدفع في الـ 27 محافظة، وخصم 10% بكود دروب 01 عند الدفع.',
               )}
             </p>
             <motion.button
@@ -347,9 +383,9 @@ export function Home() {
 
           <div className="community-perks">
             {[
-              ['01', t('10% Off Drop 01', 'خصم 10% على دروب 01'), t('Use NERVE10 or DROP10 directly in your bag.', 'استخدم NERVE10 أو DROP10 جوه الشنطة.')],
+              ['01', t('10% Off Drop 01', 'خصم 10% على دروب 01'), t('Use NERVE10 or DROP10 at Shopify checkout.', 'استخدم NERVE10 أو DROP10 عند الدفع على Shopify.')],
               ['02', t('Open & Inspect COD', 'معاينة قبل الاستلام'), t('Check fabric and fit before paying the courier.', 'راجع الخامة والمقاس مع المندوب قبل الدفع.')],
-              ['03', t('1–4 Business Days', '1–4 أيام عمل'), t('EGP 75 flat rate. Free above EGP 3,500 nationwide.', '75 ج.م موحّد، ومجاني فوق 3,500 ج.م لكل مصر.')],
+              ['03', t('1–4 Business Days', '1–4 أيام عمل'), t('Shipping options are shown at Shopify checkout.', 'خيارات الشحن بتظهر في صفحة الدفع على Shopify.')],
             ].map(([num, title, desc], idx) => (
               <Reveal key={num} delay={idx * 0.08}>
                 <div>
