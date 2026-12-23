@@ -1,0 +1,442 @@
+import { useState } from 'react'
+import { AnimatePresence, motion } from 'framer-motion'
+import { Link } from 'react-router-dom'
+import {
+  CAPSULES,
+  DROP_01_IDS,
+  SHOP_BY_CATEGORY,
+  money,
+  product,
+  productColor,
+  productName,
+  selectPieces,
+  type DropCategory,
+  type Frame,
+} from './collection'
+import { EASE_EDITORIAL, HeroParallax, Reveal } from './components/MotionFX'
+import { FitRoomPromoBand } from './components/FitBuilder'
+import { useStore } from './main'
+import { useI18n } from './utils/i18n'
+import { Flat, Grid, Icon, Photo } from './ui'
+
+const dropTabs: { id: 'all' | DropCategory; en: string; ar: string }[] = [
+  { id: 'all', en: 'All (6)', ar: 'الكل (6)' },
+  { id: 'hoodies', en: 'Hoodies & Zips', ar: 'هوديز وسوستة' },
+  { id: 'tees', en: 'Heavyweight Tees', ar: 'تيشيرتات ثقيلة' },
+  { id: 'knitwear', en: 'Knitwear', ar: 'تريكو' },
+  { id: 'cargos', en: 'Wide Cargos', ar: 'كارجو واسع' },
+]
+
+export function Home() {
+  const { lang, t } = useI18n()
+  const { openQuickView, openCommunity, add } = useStore()
+  const [activeTab, setActiveTab] = useState<'all' | DropCategory>('all')
+  const [capsuleIdx, setCapsuleIdx] = useState(0)
+
+  const dropItems = selectPieces(DROP_01_IDS)
+  const visibleDrop =
+    activeTab === 'all' ? dropItems : dropItems.filter((p) => p.category === activeTab)
+
+  const capsule = CAPSULES[capsuleIdx]
+  const featured = product(capsule.featuredId) ?? dropItems[0]
+
+  const tickerText = [
+    'DROP 01 · FW26/27',
+    t('FROM CAIRO STREETS', 'من شوارع القاهرة'),
+    t('PAY BY CARD / INSTAPAY → FREE SHIPPING', 'ادفع كارت أو إنستاباي ← شحن مجاني'),
+    t('OPEN & INSPECT BEFORE PAYING', 'افتح وعاين قبل الاستلام'),
+    t('27 GOVERNORATES · BOSTA & MYLERZ', '27 محافظة · بوسطة ومايلرز'),
+    t('CODE: NERVE10 · DROP10', 'كود: NERVE10 · DROP10'),
+  ]
+
+  return (
+    <div className="home">
+      <HeroParallax
+        className="hero wide"
+        ariaLabel={t('DROP 01 FW26/27', 'دروب 01 شتاء 26/27')}
+        background={
+          <>
+            <div className="hero-media hero-desktop">
+              <Photo frame="duo" sizes="100vw" eager />
+            </div>
+            <div className="hero-media hero-mobile">
+              <Photo frame="pause" sizes="100vw" eager />
+            </div>
+          </>
+        }
+      >
+        <motion.img
+          src="/mark.svg"
+          alt="NERVE"
+          width="92"
+          height="84"
+          className="hero-mark"
+          initial={{ opacity: 0, scale: 0.88 }}
+          animate={{ opacity: 1, scale: 1 }}
+          transition={{ duration: 0.55, ease: EASE_EDITORIAL }}
+        />
+        <motion.p
+          className="hero-kicker"
+          initial={{ opacity: 0, y: 12 }}
+          animate={{ opacity: 1, y: 0 }}
+          transition={{ duration: 0.5, delay: 0.08, ease: EASE_EDITORIAL }}
+        >
+          DROP 01 · FW26/27
+        </motion.p>
+        <motion.h1
+          initial={{ opacity: 0, y: 18 }}
+          animate={{ opacity: 1, y: 0 }}
+          transition={{ duration: 0.62, delay: 0.14, ease: EASE_EDITORIAL }}
+        >
+          {t('From Cairo Streets', 'من شوارع القاهرة')}
+        </motion.h1>
+        <motion.div
+          initial={{ opacity: 0, y: 14 }}
+          animate={{ opacity: 1, y: 0 }}
+          transition={{ duration: 0.5, delay: 0.22, ease: EASE_EDITORIAL }}
+          whileTap={{ scale: 0.96 }}
+        >
+          <Link to="/shop/drop-01" className="hero-cta">
+            {t('SHOP NOW', 'تسوّق الآن')}
+            <Icon name="upRight" />
+          </Link>
+        </motion.div>
+      </HeroParallax>
+
+      <div className="ticker wide" aria-hidden="true">
+        <div className="ticker-track">
+          {[0, 1].map((dup) => (
+            <div key={dup} className="ticker-group">
+              {tickerText.map((item, i) => (
+                <span key={dup + '-' + i}>
+                  {item}
+                  <i className="ticker-dot" />
+                </span>
+              ))}
+            </div>
+          ))}
+        </div>
+      </div>
+
+      <div className="proof-strip wide" aria-label={t('Store highlights', 'مميزات المتجر')}>
+        <div>
+          <strong className="tabular">{t('27', '27')}</strong>
+          <span>{t('Governorates · Bosta & Mylerz', 'محافظة · بوسطة ومايلرز')}</span>
+        </div>
+        <div>
+          <strong className="tabular" dir="ltr">{t('280+ GSM', '280+ GSM')}</strong>
+          <span>{t('Heavyweight Egyptian cotton', 'قطن مصري ثقيل')}</span>
+        </div>
+        <div>
+          <strong className="tabular">{t('COD', 'معاينة')}</strong>
+          <span>{t('Open & inspect before paying', 'افتح وعاين قبل الدفع')}</span>
+        </div>
+        <div>
+          <strong className="tabular">{t('14 DAYS', '14 يوم')}</strong>
+          <span>{t('Easy exchange & returns', 'استبدال واسترجاع سهل')}</span>
+        </div>
+      </div>
+
+      <section className="drop-section" id="drop-01">
+        <Reveal>
+          <div className="section-heading row drop-head">
+            <div>
+              <p className="section-kicker">{t('Autumn / Winter 26·27', 'خريف / شتاء 26·27')}</p>
+              <h2>{t('Shop Drop 01', 'تسوّق دروب 01')}</h2>
+            </div>
+            <Link className="arrow" to="/shop/drop-01">
+              {t('View all 24 pieces', 'عرض الـ 24 قطعة')}
+              <Icon name="upRight" />
+            </Link>
+          </div>
+        </Reveal>
+
+        <div className="drop-tabs" role="tablist" aria-label={t('Filter Drop 01', 'تصفية دروب 01')}>
+          {dropTabs.map((tab) => {
+            const active = activeTab === tab.id
+            return (
+              <button
+                key={tab.id}
+                type="button"
+                role="tab"
+                className="drop-tab-btn"
+                aria-selected={active}
+                onClick={() => setActiveTab(tab.id)}
+              >
+                {t(tab.en, tab.ar)}
+                {active && (
+                  <motion.span
+                    layoutId="drop-tab-indicator"
+                    className="tab-underline"
+                    transition={{ type: 'spring', stiffness: 420, damping: 34 }}
+                  />
+                )}
+              </button>
+            )
+          })}
+        </div>
+
+        <AnimatePresence mode="wait">
+          <motion.div
+            key={activeTab}
+            initial={{ opacity: 0, y: 10 }}
+            animate={{ opacity: 1, y: 0 }}
+            exit={{ opacity: 0, y: -8 }}
+            transition={{ duration: 0.24, ease: EASE_EDITORIAL }}
+          >
+            <Grid
+              items={visibleDrop}
+              density="3"
+              onQuickView={openQuickView}
+              onQuickAdd={add}
+            />
+          </motion.div>
+        </AnimatePresence>
+      </section>
+
+      <section className="cat-section" id="categories">
+        <Reveal>
+          <div className="section-heading row">
+            <div>
+              <p className="section-kicker">{t('Curated edits', 'أقسام مختارة')}</p>
+              <h2>{t('Shop by Category', 'تسوّق حسب القسم')}</h2>
+            </div>
+            <Link className="arrow" to="/shop">
+              {t('Shop all', 'عرض الكل')}
+              <Icon name="upRight" />
+            </Link>
+          </div>
+        </Reveal>
+
+        <div className="cat-grid">
+          {SHOP_BY_CATEGORY.map((cat, idx) => (
+            <Reveal key={cat.id} delay={idx * 0.06}>
+              <Link to={'/shop/' + cat.id} className="cat-card">
+                <div className="cat-media">
+                  <Photo frame={cat.frame} sizes="(max-width:740px) 48vw, 25vw" />
+                  <div className="cat-scrim" aria-hidden="true" />
+                  <div className="cat-label">
+                    <strong>{t(cat.label, cat.labelAr)}</strong>
+                    <span className="tabular">
+                      {cat.count} {t('styles', 'قطع')}
+                    </span>
+                  </div>
+                </div>
+              </Link>
+            </Reveal>
+          ))}
+        </div>
+      </section>
+
+      <Reveal>
+        <FitRoomPromoBand />
+      </Reveal>
+
+      <section className="capsules wide" id="capsules">
+        <Reveal>
+          <div className="capsules-head row">
+            <div>
+              <p className="section-kicker">{t('Interactive lookbook', 'كبسولات تفاعلية')}</p>
+              <h2>{t('Cairo Capsules', 'كبسولات القاهرة')}</h2>
+            </div>
+            <div className="capsule-tabs" role="tablist" aria-label={t('Choose capsule', 'اختر الكبسولة')}>
+              {CAPSULES.map((c, idx) => {
+                const active = capsuleIdx === idx
+                return (
+                  <button
+                    key={c.id}
+                    type="button"
+                    role="tab"
+                    className="capsule-tab-btn"
+                    aria-selected={active}
+                    onClick={() => setCapsuleIdx(idx)}
+                  >
+                    {active && (
+                      <motion.span
+                        layoutId="capsule-active-bg"
+                        className="capsule-active-bg"
+                        transition={{ type: 'spring', stiffness: 380, damping: 32 }}
+                      />
+                    )}
+                    <span className="capsule-tab-label">
+                      <span className="tabular">{c.code}</span> {t(c.title, c.titleAr)}
+                    </span>
+                  </button>
+                )
+              })}
+            </div>
+          </div>
+        </Reveal>
+
+        <AnimatePresence mode="wait">
+          <motion.div
+            key={capsule.id}
+            className="capsule-stage"
+            initial={{ opacity: 0, y: 12 }}
+            animate={{ opacity: 1, y: 0 }}
+            exit={{ opacity: 0, y: -10 }}
+            transition={{ duration: 0.3, ease: EASE_EDITORIAL }}
+          >
+            <div className="capsule-photo">
+              <Photo frame={capsule.frame} sizes="(max-width:900px) 100vw, 62vw" />
+            </div>
+            <div className="capsule-side">
+              <div className="capsule-copy">
+                <span className="tabular capsule-num">{capsule.code} / 03</span>
+                <h3>{t(capsule.title, capsule.titleAr)}</h3>
+                <p>{t(capsule.subtitle, capsule.subtitleAr)}</p>
+                <Link to="/lookbook" className="arrow capsule-look">
+                  {t('Open full lookbook', 'افتح اللوك بوك الكامل')}
+                  <Icon name="upRight" />
+                </Link>
+              </div>
+
+              <article className="capsule-featured">
+                <div className="capsule-feat-img">
+                  <Flat p={featured} lazy />
+                </div>
+                <div className="capsule-feat-body">
+                  <span className="muted">{t('Featured piece', 'قطعة مميزة')}</span>
+                  <strong>{productName(featured, lang)}</strong>
+                  <div className="row">
+                    <span className="tabular">{money(featured.price, lang)}</span>
+                    <span className="muted">{productColor(featured, lang)}</span>
+                  </div>
+                  <div className="capsule-feat-actions">
+                    <motion.button
+                      type="button"
+                      className="solid"
+                      whileTap={{ scale: 0.96 }}
+                      onClick={() => openQuickView(featured)}
+                    >
+                      {t('Quick view', 'معاينة سريعة')}
+                    </motion.button>
+                    <Link to={'/product/' + featured.id} className="underline">
+                      {t('Details', 'التفاصيل')}
+                    </Link>
+                  </div>
+                </div>
+              </article>
+            </div>
+          </motion.div>
+        </AnimatePresence>
+      </section>
+
+      <section className="community wide" id="community">
+        <div className="community-inner">
+          <Reveal className="community-brand">
+            <img src="/mark.svg" alt="NERVE" width="60" height="54" className="community-mark" />
+            <p className="section-kicker">{t('NERVE Community · Egypt', 'مجتمع نيرف · مصر')}</p>
+            <h2>{t('First drop access. Screenshot your code.', 'أولوية الوصول للدروب. صوّر الكود.')}</h2>
+            <p className="community-lead">
+              {t(
+                'Direct Cairo dispatch with Bosta & Mylerz, open-and-inspect COD across all 27 governorates, and 10% off your first Drop 01 order.',
+                'شحن مباشر من القاهرة مع بوسطة ومايلرز، معاينة الشحنة قبل الدفع في الـ 27 محافظة، وخصم 10% على أول طلب من دروب 01.',
+              )}
+            </p>
+            <motion.button
+              type="button"
+              className="community-cta"
+              whileTap={{ scale: 0.97 }}
+              onClick={openCommunity}
+            >
+              {t('YOUR CODE. SCREENSHOT IT NOW', 'كودك جاهز. اعمله سكرين شوت دلوقتي')}
+              <Icon name="upRight" />
+            </motion.button>
+          </Reveal>
+
+          <div className="community-perks">
+            {[
+              ['01', t('10% Off Drop 01', 'خصم 10% على دروب 01'), t('Use NERVE10 or DROP10 directly in your bag.', 'استخدم NERVE10 أو DROP10 جوه الشنطة.')],
+              ['02', t('Open & Inspect COD', 'معاينة قبل الاستلام'), t('Check fabric and fit before paying the courier.', 'راجع الخامة والمقاس مع المندوب قبل الدفع.')],
+              ['03', t('1–4 Business Days', '1–4 أيام عمل'), t('EGP 75 flat rate. Free above EGP 3,500 nationwide.', '75 ج.م موحّد، ومجاني فوق 3,500 ج.م لكل مصر.')],
+            ].map(([num, title, desc], idx) => (
+              <Reveal key={num} delay={idx * 0.08}>
+                <div>
+                  <strong className="tabular">{num}</strong>
+                  <h3>{title}</h3>
+                  <p>{desc}</p>
+                </div>
+              </Reveal>
+            ))}
+          </div>
+        </div>
+      </section>
+    </div>
+  )
+}
+
+const F = ({ f, s, c }: { f: Frame; s: string; c?: string }) => (
+  <span className={c}>
+    <Photo frame={f} sizes={s} />
+  </span>
+)
+
+export function Lookbook() {
+  const { t } = useI18n()
+  return (
+    <div className="book">
+      <div className="row">
+        <h1>{t('Out of Town', 'خارج المدينة')}</h1>
+        <p>
+          {t('Autumn Winter 26·27', 'خريف شتاء 26·27')}
+          <br />
+          {t('Past the Ring Road', 'على طريق القاهرة')}
+        </p>
+      </div>
+      <Photo frame="duo" sizes="100vw" eager />
+      <div className="spreads">
+        <div className="triptych">
+          <F f="breeze" s="33vw" />
+          <F f="arcade" s="33vw" />
+          <F f="stride" s="33vw" />
+        </div>
+        <div className="noon" id="look-01">
+          <div className="noon-copy">
+            <p className="book-display">
+              {t('Midday glare over nylon and leather.', 'شمس الظهر على النايلون والجلد.')}
+            </p>
+            <figure>
+              <Photo frame="still" sizes="(max-width: 600px) 45vw, 28vw" />
+              <figcaption>
+                {t(
+                  'Dark acetate catching bright Cairo sun across crinkled vermilion nylon.',
+                  'نظارة أسيتات سوداء بتعكس شمس القاهرة فوق النايلون الأحمر.',
+                )}
+              </figcaption>
+            </figure>
+          </div>
+          <Photo frame="pause" sizes="(max-width: 600px) 50vw, 50vw" />
+        </div>
+        <div className="road" id="look-02">
+          <Photo frame="roadside" sizes="100vw" />
+          <F f="mirror" s="(max-width: 600px) 48vw, 33vw" c="window" />
+          <p className="book-note">
+            {t(
+              'Heavyweight moss canvas and rust corduroy layered easy for long highway afternoons.',
+              'كانفاس زيتي وكوردوروي نحاسي بطبقات مريحة لطرق السفر.',
+            )}
+          </p>
+          <F f="strap" s="(max-width: 600px) 42vw, 25vw" c="cord" />
+        </div>
+        <div className="grass" id="look-03">
+          <Photo frame="meadow" sizes="(max-width: 600px) 100vw, 66vw" />
+          <Photo frame="ribbing" sizes="(max-width: 600px) 42vw, 33vw" />
+          <p className="book-note">
+            {t(
+              'Deep vertical wool ribbing catches the wind and anchors wide fluid silhouettes.',
+              'ضفائر صوف سميكة بتحافظ على قوامها مع الحركة.',
+            )}
+          </p>
+        </div>
+        <div className="return" id="look-04">
+          <p className="book-display">
+            {t('Built to move before the lights come on.', 'مصممة للحركة قبل ما النور يولّع.')}
+          </p>
+          <Photo frame="gusts" sizes="(max-width: 600px) 48vw, 42vw" />
+        </div>
+        <Photo frame="ridgeline" sizes="100vw" />
+      </div>
+    </div>
+  )
+}

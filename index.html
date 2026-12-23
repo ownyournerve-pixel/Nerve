@@ -1,0 +1,439 @@
+<!doctype html>
+<html lang="en" dir="ltr">
+  <head>
+    <meta charset="UTF-8" />
+    <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover" />
+    <meta name="theme-color" content="#080808" />
+    <title>NERVE — DROP 01 · FW26/27 · Cairo Streets</title>
+    <meta
+      name="description"
+      content="NERVE DROP 01 · FW26/27 from Cairo streets. Ready-to-wear in EGP with 27-governorate shipping via Bosta & Mylerz and cash on delivery inspection."
+    />
+    <meta property="og:title" content="NERVE — DROP 01 · FW26/27" />
+    <meta
+      property="og:description"
+      content="From Cairo streets: heavyweight tees, hoodies, knitwear, and wide cargos in EGP. Free shipping over EGP 3,500."
+    />
+    <meta property="og:image" content="https://www.gstatic.com/aistudio/starter-apps/assets/editorial-fashion-store/cover.jpg" />
+    <meta property="og:type" content="website" />
+    <link rel="icon" href="/mark.svg" type="image/svg+xml" />
+    <link rel="preload" as="image" href="/mark.svg" />
+    <link rel="preload" as="image" href="/nerve.svg" />
+    <link rel="preconnect" href="https://fonts.googleapis.com" />
+    <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin />
+    <link
+      rel="stylesheet"
+      href="https://fonts.googleapis.com/css2?family=Barlow+Condensed:wght@600;700;800&family=IBM+Plex+Sans+Arabic:wght@400;500;600;700&family=Plus+Jakarta+Sans:wght@400;500;600;700&display=swap"
+    />
+    <style>
+      #intro {
+        position: fixed;
+        inset: 0;
+        z-index: 120;
+        pointer-events: none;
+        overflow: hidden;
+        background: transparent;
+      }
+      #intro .intro-rig {
+        position: fixed;
+        left: 50%;
+        top: 50%;
+        width: 0;
+        height: 0;
+        /* Exact diagonal channel angle between the two lightning-N paths: atan2(-786, 866) */
+        transform: rotate(-42.23deg);
+      }
+      #intro .intro-seam-seal {
+        position: absolute;
+        left: -95vmax;
+        top: -2px;
+        width: 190vmax;
+        height: 4px;
+        background: #fff;
+        z-index: 0;
+        transition: opacity 0.06s linear;
+      }
+      #intro.is-splitting .intro-seam-seal {
+        opacity: 0;
+      }
+      #intro .intro-panel {
+        position: absolute;
+        left: -95vmax;
+        width: 190vmax;
+        height: 78vmax;
+        background: #fff;
+        will-change: transform;
+      }
+      #intro .intro-panel::after {
+        content: '';
+        position: absolute;
+        left: 0;
+        right: 0;
+        height: 2px;
+        opacity: 0;
+        pointer-events: none;
+        background: linear-gradient(
+          90deg,
+          transparent 0%,
+          rgba(225, 42, 18, 0.25) 20%,
+          #ff5a00 42%,
+          #fff2dc 50%,
+          #ff5a00 58%,
+          rgba(225, 42, 18, 0.25) 80%,
+          transparent 100%
+        );
+      }
+      #intro .intro-panel--nw {
+        bottom: 0;
+        z-index: 1;
+        transform: translate3d(0, 0, 0);
+      }
+      #intro .intro-panel--nw::after {
+        bottom: 0;
+        box-shadow:
+          0 2px 16px 2px rgba(255, 78, 0, 0.72),
+          0 0 6px rgba(255, 224, 180, 0.85);
+      }
+      #intro .intro-panel--se {
+        top: 0;
+        z-index: 2;
+        transform: translate3d(0, 0, 0);
+      }
+      #intro .intro-panel--se::after {
+        top: 0;
+        box-shadow:
+          0 -2px 16px 2px rgba(255, 78, 0, 0.72),
+          0 0 6px rgba(255, 224, 180, 0.85);
+      }
+      #intro.is-splitting .intro-panel--nw {
+        animation: nerve-split-nw 1.12s both;
+      }
+      #intro.is-splitting .intro-panel--se {
+        animation: nerve-split-se 1.12s both;
+      }
+      #intro.is-splitting .intro-panel::after {
+        animation: nerve-edge-ember 0.78s cubic-bezier(0.22, 1, 0.36, 1) both;
+      }
+      @keyframes nerve-split-nw {
+        0% {
+          transform: translate3d(0, 0, 0);
+          animation-timing-function: cubic-bezier(0.16, 0.9, 0.26, 1);
+        }
+        24% {
+          transform: translate3d(0, -4.8%, 0);
+          animation-timing-function: linear;
+        }
+        38% {
+          transform: translate3d(0, -6.2%, 0);
+          animation-timing-function: cubic-bezier(0.7, 0, 0.18, 1);
+        }
+        100% {
+          transform: translate3d(0, -104%, 0);
+        }
+      }
+      @keyframes nerve-split-se {
+        0% {
+          transform: translate3d(0, 0, 0);
+          animation-timing-function: cubic-bezier(0.16, 0.9, 0.26, 1);
+        }
+        24% {
+          transform: translate3d(0, 4.8%, 0);
+          animation-timing-function: linear;
+        }
+        38% {
+          transform: translate3d(0, 6.2%, 0);
+          animation-timing-function: cubic-bezier(0.7, 0, 0.18, 1);
+        }
+        100% {
+          transform: translate3d(0, 104%, 0);
+        }
+      }
+      @keyframes nerve-edge-ember {
+        0% {
+          opacity: 1;
+        }
+        46% {
+          opacity: 0.78;
+        }
+        100% {
+          opacity: 0;
+        }
+      }
+      #intro .intro-anchor {
+        position: absolute;
+        left: 50%;
+        width: 0;
+        height: 0;
+        overflow: visible;
+      }
+      #intro .intro-panel--nw .intro-anchor {
+        bottom: 0;
+      }
+      #intro .intro-panel--se .intro-anchor {
+        top: 0;
+      }
+      #intro .intro-logo {
+        position: absolute;
+        left: 0;
+        top: 0;
+        width: clamp(152px, 22vw, 260px);
+        height: auto;
+        overflow: visible;
+        transform: translate(-50%, -50%) rotate(42.23deg);
+        pointer-events: none;
+      }
+      #intro .intro-glyph {
+        fill: #080808;
+        opacity: 1;
+        transform-origin: 500px 480px;
+        animation: nerve-logo-presence 0.34s cubic-bezier(0.16, 1, 0.3, 1) both;
+      }
+      #intro.is-cracking .intro-panel--nw .intro-glyph {
+        animation: nerve-recoil-nw 0.36s cubic-bezier(0.22, 1, 0.36, 1) 0.14s both;
+      }
+      #intro.is-cracking .intro-panel--se .intro-glyph {
+        animation: nerve-recoil-se 0.36s cubic-bezier(0.22, 1, 0.36, 1) 0.14s both;
+      }
+      #intro .intro-crack-fx {
+        position: absolute;
+        left: 0;
+        top: 0;
+        width: 0;
+        height: 0;
+        overflow: visible;
+        z-index: 4;
+        pointer-events: none;
+        transition: opacity 0.16s ease-out;
+      }
+      #intro.is-splitting .intro-crack-fx {
+        opacity: 0;
+      }
+      #intro .intro-seam-glow {
+        position: absolute;
+        left: -95vmax;
+        top: -11px;
+        width: 190vmax;
+        height: 22px;
+        z-index: 3;
+        background: linear-gradient(
+          90deg,
+          transparent 0%,
+          rgba(225, 42, 18, 0.24) 18%,
+          rgba(255, 72, 0, 0.92) 44%,
+          rgba(255, 162, 64, 0.98) 50%,
+          rgba(255, 72, 0, 0.92) 56%,
+          rgba(225, 42, 18, 0.24) 82%,
+          transparent 100%
+        );
+        filter: blur(6px);
+        transform-origin: center center;
+        transform: scaleX(0) scaleY(0.6);
+        opacity: 0;
+      }
+      #intro .intro-seam {
+        position: absolute;
+        left: -95vmax;
+        top: -1.75px;
+        width: 190vmax;
+        height: 3.5px;
+        z-index: 4;
+        background: linear-gradient(
+          90deg,
+          transparent 0%,
+          rgba(225, 42, 18, 0.65) 14%,
+          #ff4800 34%,
+          #ffa63b 50%,
+          #ff4800 66%,
+          rgba(225, 42, 18, 0.65) 86%,
+          transparent 100%
+        );
+        transform-origin: center center;
+        transform: scaleX(0);
+        opacity: 0;
+      }
+      #intro .intro-spark {
+        position: absolute;
+        left: -18vw;
+        top: -14px;
+        width: 36vw;
+        height: 28px;
+        z-index: 5;
+        background: radial-gradient(
+          ellipse at center,
+          rgba(255, 240, 210, 1) 0%,
+          rgba(255, 102, 20, 0.95) 28%,
+          rgba(225, 42, 18, 0.56) 54%,
+          transparent 76%
+        );
+        filter: blur(2px);
+        transform: scaleX(0.15) scaleY(0.3);
+        opacity: 0;
+      }
+      #intro.is-cracking .intro-seam-glow {
+        animation: nerve-glow-flash 0.6s cubic-bezier(0.16, 1, 0.3, 1) both;
+      }
+      #intro.is-cracking .intro-seam {
+        animation: nerve-seam-flash 0.58s cubic-bezier(0.16, 1, 0.3, 1) both;
+      }
+      #intro.is-cracking .intro-spark {
+        animation: nerve-spark-burst 0.48s cubic-bezier(0.16, 1, 0.3, 1) 0.1s both;
+      }
+      #intro.is-splitting + #root .hero-media img {
+        animation: nerve-hero-settle 1.15s cubic-bezier(0.22, 1, 0.36, 1) both;
+      }
+      @keyframes nerve-logo-presence {
+        from {
+          opacity: 1;
+          transform: scale(0.95);
+        }
+        to {
+          opacity: 1;
+          transform: scale(1);
+        }
+      }
+      @keyframes nerve-recoil-nw {
+        0% {
+          transform: translate(0, 0) scale(1);
+        }
+        42% {
+          transform: translate(-18px, -18px) scale(1.015);
+        }
+        100% {
+          transform: translate(0, 0) scale(1);
+        }
+      }
+      @keyframes nerve-recoil-se {
+        0% {
+          transform: translate(0, 0) scale(1);
+        }
+        42% {
+          transform: translate(18px, 18px) scale(1.015);
+        }
+        100% {
+          transform: translate(0, 0) scale(1);
+        }
+      }
+      @keyframes nerve-seam-flash {
+        0% {
+          opacity: 0;
+          transform: scaleX(0) scaleY(0.75);
+        }
+        32% {
+          opacity: 1;
+          transform: scaleX(0.76) scaleY(1.3);
+        }
+        68% {
+          opacity: 1;
+          transform: scaleX(1) scaleY(1.6);
+        }
+        100% {
+          opacity: 0.72;
+          transform: scaleX(1) scaleY(1);
+        }
+      }
+      @keyframes nerve-glow-flash {
+        0% {
+          opacity: 0;
+          transform: scaleX(0) scaleY(0.45);
+        }
+        36% {
+          opacity: 0.96;
+          transform: scaleX(0.82) scaleY(1.15);
+        }
+        72% {
+          opacity: 0.9;
+          transform: scaleX(1) scaleY(1.65);
+        }
+        100% {
+          opacity: 0.55;
+          transform: scaleX(1) scaleY(1);
+        }
+      }
+      @keyframes nerve-spark-burst {
+        0% {
+          opacity: 0;
+          transform: scaleX(0.1) scaleY(0.25);
+        }
+        38% {
+          opacity: 1;
+          transform: scaleX(1.18) scaleY(1.12);
+        }
+        100% {
+          opacity: 0;
+          transform: scaleX(1.65) scaleY(0.2);
+        }
+      }
+      @keyframes nerve-hero-settle {
+        from {
+          transform: scale(1.06);
+        }
+        to {
+          transform: scale(1);
+        }
+      }
+      html:has(#intro:not(.is-splitting)) {
+        overflow: hidden;
+      }
+      @media (prefers-reduced-motion: reduce) {
+        #intro {
+          display: none;
+        }
+      }
+    </style>
+  </head>
+  <body>
+    <div id="intro" role="status" aria-label="Opening NERVE">
+      <div class="intro-rig" aria-hidden="true">
+        <div class="intro-seam-seal"></div>
+        <div class="intro-panel intro-panel--nw">
+          <div class="intro-anchor">
+            <svg class="intro-logo" xmlns="http://www.w3.org/2000/svg" viewBox="48 68 904 824">
+              <g class="intro-glyph">
+                <path d="M67 873 L255 625 L178 682 L361 211 L590 361 L538 444 L416 364 L348 592 Q338 626 312 648 Z"/>
+              </g>
+            </svg>
+          </div>
+        </div>
+        <div class="intro-panel intro-panel--se">
+          <div class="intro-anchor">
+            <svg class="intro-logo" xmlns="http://www.w3.org/2000/svg" viewBox="48 68 904 824">
+              <g class="intro-glyph">
+                <path d="M933 87 L745 335 L822 278 L639 749 L410 599 L462 516 L584 596 L652 368 Q662 334 688 312 Z"/>
+              </g>
+            </svg>
+          </div>
+        </div>
+        <div class="intro-crack-fx">
+          <div class="intro-seam-glow"></div>
+          <div class="intro-seam"></div>
+          <div class="intro-spark"></div>
+        </div>
+      </div>
+    </div>
+    <div id="root"></div>
+    <script>
+      try {
+        const saved = localStorage.getItem('nerve.lang.v1')
+        if (saved === 'ar' || saved === 'en') {
+          document.documentElement.lang = saved
+          document.documentElement.dir = saved === 'ar' ? 'rtl' : 'ltr'
+        }
+      } catch {}
+      const intro = document.getElementById('intro')
+      if (
+        intro &&
+        (new URLSearchParams(location.search).get('autostart') === '1' ||
+          matchMedia('(prefers-reduced-motion: reduce)').matches ||
+          performance.getEntriesByType('navigation')[0]?.type === 'back_forward')
+      ) {
+        intro.remove()
+      } else if (intro) {
+        window.setTimeout(() => {
+          if (intro.isConnected && !intro.dataset.controlled) intro.remove()
+        }, 9000)
+      }
+    </script>
+    <noscript>Turn on JavaScript to browse NERVE DROP 01 · FW26/27.</noscript>
+    <script type="module" src="/src/main.tsx"></script>
+  </body>
+</html>
