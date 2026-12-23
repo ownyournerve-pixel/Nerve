@@ -1,21 +1,14 @@
 import { useMemo, useState } from 'react'
 import { AnimatePresence, motion } from 'framer-motion'
 import { Link } from 'react-router-dom'
-import {
-  money,
-  pieces,
-  productColor,
-  productName,
-  type Product,
-} from '../collection'
+import { money, productColor, productName } from '../collection'
+import { useCatalog } from '../shopify/catalog'
+import { availableSizes, isSizeAvailable } from '../shopify/map'
 import { useStore } from '../main'
-import {
-  FREE_SHIPPING_THRESHOLD,
-  calculateOrderTotals,
-} from '../utils/egypt'
 import { useI18n } from '../utils/i18n'
-import { Flat, Icon } from '../ui'
+import { Flat, Icon, Photo } from '../ui'
 import { EASE_EDITORIAL } from './MotionFX'
+import { CatalogState } from './ShopifySetup'
 
 const SAVED_KEY = 'nerve.saved_fits.v1'
 
@@ -73,25 +66,26 @@ function loadSavedFits(): SavedFit[] {
 
 export function FitBuilder() {
   const { lang, t } = useI18n()
-  const { addMany, promoCode, governorate, showToast } = useStore()
+  const { addMany, showToast } = useStore()
+  const catalog = useCatalog()
+  const products = catalog.products
 
-  const tops = useMemo(
-    () =>
-      pieces.filter(
-        (p) =>
-          (p.category === 'hoodies' || p.category === 'knitwear' || p.category === 'tees') &&
-          p.stock > 0,
-      ),
-    [],
-  )
-  const bottoms = useMemo(
-    () => pieces.filter((p) => p.category === 'cargos' && p.stock > 0),
-    [],
-  )
-  const accs = useMemo(
-    () => pieces.filter((p) => p.category === 'accessories' && p.stock > 0),
-    [],
-  )
+  const tops = useMemo(() => {
+    const match = products.filter(
+      (p) =>
+        (p.category === 'hoodies' || p.category === 'knitwear' || p.category === 'tees') &&
+        p.availableForSale,
+    )
+    return match.length ? match : products
+  }, [products])
+  const bottoms = useMemo(() => {
+    const match = products.filter((p) => p.category === 'cargos' && p.availableForSale)
+    return match.length ? match : products
+  }, [products])
+  const accs = useMemo(() => {
+    const match = products.filter((p) => p.category === 'accessories' && p.availableForSale)
+    return match.length ? match : products
+  }, [products])
 
   const [topIdx, setTopIdx] = useState(0)
   const [bottomIdx, setBottomIdx] = useState(0)
@@ -104,15 +98,56 @@ export function FitBuilder() {
   const [bottomSize, setBottomSize] = useState('M')
   const [savedFits, setSavedFits] = useState<SavedFit[]>(loadSavedFits)
 
+  if (catalog.status !== 'ready') {
+    return (
+      <div className="fit-room">
+        <div className="fit-room-head row">
+          <div>
+            <p className="section-kicker">{t('Interactive Cairo Closet', 'الدولاب الرقمي التفاعلي · نيرف')}</p>
+            <h1>{t('NERVE Fit Room', 'غرفة تنسيق الأطقم')}</h1>
+          </div>
+        </div>
+        <CatalogState />
+      </div>
+    )
+  }
+
+  if (!products.length || !tops.length || !bottoms.length || !accs.length) {
+    return (
+      <div className="fit-room">
+        <div className="fit-room-head row">
+          <div>
+            <p className="section-kicker">{t('Interactive Cairo Closet', 'الدولاب الرقمي التفاعلي · نيرف')}</p>
+            <h1>{t('NERVE Fit Room', 'غرفة تنسيق الأطقم')}</h1>
+          </div>
+        </div>
+        <div className="empty">
+          <p>
+            {t(
+              'The Fit Room opens as soon as products are live in Shopify.',
+              'غرفة التنسيق تفتح أول ما المنتجات تكون متاحة في Shopify.',
+            )}
+          </p>
+          <Link className="underline" to="/shop">
+            {t('Browse the shop', 'تصفح المتجر')}
+          </Link>
+        </div>
+      </div>
+    )
+  }
+
   const top = tops[topIdx % tops.length]
   const bottom = bottoms[bottomIdx % bottoms.length]
   const acc = accs[accIdx % accs.length]
 
   const outfitSubtotal = top.price + bottom.price + acc.price
-  const totals = calculateOrderTotals(outfitSubtotal, promoCode, governorate)
-  const tenOffTotals = calculateOrderTotals(outfitSubtotal, promoCode || 'DROP10', governorate)
-
-  const activePreset = FIT_PRESETS.find(
+  const availablePresets = FIT_PRESETS.filter(
+    (preset) =>
+      tops.some((p) => p.id === preset.topId) &&
+      bottoms.some((p) => p.id === preset.bottomId) &&
+      accs.some((p) => p.id === preset.accId),
+  )
+  const activePreset = availablePresets.find(
     (p) => p.topId === top.id && p.bottomId === bottom.id && p.accId === acc.id,
   )
 
@@ -191,9 +226,17 @@ export function FitBuilder() {
   }
 
   function addFullFit() {
-    const chosenTopSize = top.sizes.includes(topSize) ? topSize : top.sizes[0]
-    const chosenBottomSize = bottom.sizes.includes(bottomSize) ? bottomSize : bottom.sizes[0]
-    const accSize = acc.sizes[0]
+    const chosenTopSize = isSizeAvailable(top, topSize)
+      ? topSize
+      : (availableSizes(top)[0] ?? top.sizes[0])
+    const chosenBottomSize = isSizeAvailable(bottom, bottomSize)
+      ? bottomSize
+      : (availableSizes(bottom)[0] ?? bottom.sizes[0])
+    const accSize = availableSizes(acc)[0] ?? acc.sizes[0]
+    if (!chosenTopSize || !chosenBottomSize || !accSize) {
+      showToast(t('This fit has a sold-out piece.', 'في قطعة في الطقم ده نفدت.'))
+      return
+    }
     addMany(
       [
         { product: top, size: chosenTopSize },
@@ -247,26 +290,28 @@ export function FitBuilder() {
         </div>
       </div>
 
-      <div className="fit-presets" role="group" aria-label={t('Styled Cairo presets', 'أطقم جاهزة من تنسيق الاستوديو')}>
-        <span className="muted">{t('Studio looks:', 'أطقم جاهزة:')}</span>
-        {FIT_PRESETS.map((preset) => (
-          <button
-            key={preset.id}
-            type="button"
-            aria-pressed={activePreset?.id === preset.id}
-            onClick={() =>
-              applyLookIds(
-                preset.topId,
-                preset.bottomId,
-                preset.accId,
-                t('Loaded ' + preset.en, 'تم تحميل طقم ' + preset.ar),
-              )
-            }
-          >
-            {t(preset.en, preset.ar)}
-          </button>
-        ))}
-      </div>
+      {availablePresets.length > 0 && (
+        <div className="fit-presets" role="group" aria-label={t('Styled Cairo presets', 'أطقم جاهزة من تنسيق الاستوديو')}>
+          <span className="muted">{t('Studio looks:', 'أطقم جاهزة:')}</span>
+          {availablePresets.map((preset) => (
+            <button
+              key={preset.id}
+              type="button"
+              aria-pressed={activePreset?.id === preset.id}
+              onClick={() =>
+                applyLookIds(
+                  preset.topId,
+                  preset.bottomId,
+                  preset.accId,
+                  t('Loaded ' + preset.en, 'تم تحميل طقم ' + preset.ar),
+                )
+              }
+            >
+              {t(preset.en, preset.ar)}
+            </button>
+          ))}
+        </div>
+      )}
 
       <div className="fit-room-grid">
         {/* Left: Layered Closet Rack */}
@@ -306,7 +351,7 @@ export function FitBuilder() {
               </button>
             </div>
             <div className="closet-meta row">
-              <Link to={'/product/' + top.id} className="underline">
+              <Link to={'/product/' + top.handle} className="underline">
                 {productName(top, lang)}
               </Link>
               <span className="tabular">{money(top.price, lang)}</span>
@@ -348,7 +393,7 @@ export function FitBuilder() {
               </button>
             </div>
             <div className="closet-meta row">
-              <Link to={'/product/' + bottom.id} className="underline">
+              <Link to={'/product/' + bottom.handle} className="underline">
                 {productName(bottom, lang)}
               </Link>
               <span className="tabular">{money(bottom.price, lang)}</span>
@@ -390,7 +435,7 @@ export function FitBuilder() {
               </button>
             </div>
             <div className="closet-meta row">
-              <Link to={'/product/' + acc.id} className="underline">
+              <Link to={'/product/' + acc.handle} className="underline">
                 {productName(acc, lang)}
               </Link>
               <span className="tabular">{money(acc.price, lang)}</span>
@@ -398,7 +443,7 @@ export function FitBuilder() {
           </div>
         </section>
 
-        {/* Right: Unified Silhouette Stack, Palette & 1-Click Add */}
+        {/* Right: Unified Silhouette Stack, Palette, and 1-Click Add */}
         <aside className="fit-summary">
           <div className="fit-stack-preview" aria-label={t('Complete outfit preview', 'معاينة الطقم كامل')}>
             <div className="fit-stack-main">
@@ -431,7 +476,7 @@ export function FitBuilder() {
               <div key={p.id} className="fit-piece-row row">
                 <div>
                   <span className="muted">{label}</span>
-                  <Link to={'/product/' + p.id} className="fit-piece-link">
+                  <Link to={'/product/' + p.handle} className="fit-piece-link">
                     <strong>{productName(p, lang)}</strong>
                   </Link>
                 </div>
@@ -448,6 +493,7 @@ export function FitBuilder() {
                   <button
                     key={s}
                     type="button"
+                    disabled={!isSizeAvailable(top, s)}
                     aria-pressed={topSize === s}
                     onClick={() => setTopSize(s)}
                   >
@@ -463,6 +509,7 @@ export function FitBuilder() {
                   <button
                     key={s}
                     type="button"
+                    disabled={!isSizeAvailable(bottom, s)}
                     aria-pressed={bottomSize === s}
                     onClick={() => setBottomSize(s)}
                   >
@@ -479,16 +526,8 @@ export function FitBuilder() {
               <dd className="tabular">{money(outfitSubtotal, lang)}</dd>
             </div>
             <div>
-              <dt>{t('With DROP10 (−10%)', 'مع كود DROP10 (خصم 10%)')}</dt>
-              <dd className="tabular fit-accent">{money(tenOffTotals.discountedSubtotal, lang)}</dd>
-            </div>
-            <div>
-              <dt>{t('Shipping (27 govs)', 'الشحن (27 محافظة)')}</dt>
-              <dd>
-                {totals.discountedSubtotal >= FREE_SHIPPING_THRESHOLD
-                  ? t('Free (unlocked)', 'مجاني (مفتوح)')
-                  : money(totals.shippingFee, lang)}
-              </dd>
+              <dt>{t('Discounts & shipping', 'الخصومات والشحن')}</dt>
+              <dd>{t('Calculated at checkout', 'تتحسب عند الدفع')}</dd>
             </div>
           </dl>
 
@@ -515,9 +554,9 @@ export function FitBuilder() {
           <h2>{t('Saved in your closet', 'أطقمك المحفوظة')}</h2>
           <div className="saved-fits-grid">
             {savedFits.map((f) => {
-              const tItem = pieces.find((p) => p.id === f.topId)
-              const bItem = pieces.find((p) => p.id === f.bottomId)
-              const aItem = pieces.find((p) => p.id === f.accId)
+              const tItem = catalog.productByHandle(f.topId)
+              const bItem = catalog.productByHandle(f.bottomId)
+              const aItem = catalog.productByHandle(f.accId)
               if (!tItem || !bItem || !aItem) return null
               return (
                 <article key={f.id} className="saved-fit-card">
@@ -556,9 +595,8 @@ export function FitBuilder() {
 
 export function FitRoomPromoBand() {
   const { t } = useI18n()
-  const preview = ['gust', 'drift', 'shade-glasses']
-    .map((id) => pieces.find((p) => p.id === id))
-    .filter((x): x is Product => Boolean(x))
+  const catalog = useCatalog()
+  const preview = catalog.status === 'ready' ? catalog.products.slice(0, 3) : []
 
   return (
     <section className="fit-teaser wide" id="fit-room">
@@ -579,11 +617,17 @@ export function FitRoomPromoBand() {
         </div>
 
         <Link to="/wardrobe" className="fit-teaser-stack" aria-label={t('Open NERVE Fit Room', 'افتح غرفة تنسيق الأطقم')}>
-          {preview.map((p) => (
-            <div key={p.id} className="fit-teaser-tile">
-              <Flat p={p} lazy />
-            </div>
-          ))}
+          {preview.length > 0
+            ? preview.map((p) => (
+                <div key={p.id} className="fit-teaser-tile">
+                  <Flat p={p} lazy />
+                </div>
+              ))
+            : (['sol', 'cobalt', 'pine'] as const).map((frame) => (
+                <div key={frame} className="fit-teaser-tile">
+                  <Photo frame={frame} sizes="20vw" />
+                </div>
+              ))}
         </Link>
       </div>
     </section>
