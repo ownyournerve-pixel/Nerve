@@ -161,6 +161,13 @@ export function Shop() {
               onQuickView={openQuickView}
               onQuickAdd={add}
             />
+          ) : catalog.products.length === 0 ? (
+            <p className="shop-empty-msg">
+              {t(
+                'No products are published to the Shopify Headless channel yet. Publish your products to the Headless channel to show them in the shop.',
+                'مفيش منتجات منشورة على قناة Headless في Shopify لسه. انشر المنتجات على قناة Headless عشان تظهر في المتجر.',
+              )}
+            </p>
           ) : (
             <p className="shop-empty-msg">
               {t(
@@ -193,6 +200,22 @@ export function ProductPage() {
 
   const item = catalog.productByHandle(handle ?? '')
   if (!item) {
+    if (catalog.products.length === 0) {
+      return (
+        <div className="empty">
+          <h1>{t('No products published yet', 'لسه مفيش منتجات منشورة')}</h1>
+          <p>
+            {t(
+              'No products are published to the Shopify Headless channel yet. Publish your products to the Headless channel to show them in the shop.',
+              'مفيش منتجات منشورة على قناة Headless في Shopify لسه. انشر المنتجات على قناة Headless عشان تظهر في المتجر.',
+            )}
+          </p>
+          <Link className="underline" to="/shop">
+            {t('Back to shop', 'العودة للمتجر')}
+          </Link>
+        </div>
+      )
+    }
     return (
       <div className="empty">
         <h1>{t('Piece not found', 'القطعة غير موجودة')}</h1>
