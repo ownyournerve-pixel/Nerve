@@ -4,14 +4,20 @@
   --column: clamp(56px, 7vw, 140px);
   --bar: clamp(58px, 4.4vw, 76px);
   --announce: 36px;
-  --paper: #fff;
-  --ink: #080808;
-  --light: #f2f2f2;
-  --muted: #595959;
-  --rule: #d4d4d4;
-  --red: #e12a12;
+  --paper: #faf6ee;
+  --cream: #f5eedc;
+  --ink: #03091f;
+  --navy: #091438;
+  --navy-rule: #1c2c57;
+  --light: #efe9da;
+  --muted: #4b556b;
+  --rule: #d8d0c0;
+  --red: #b10f1e;
+  --red-dark: #8c0c18;
+  --snow-blue: #6fa3f5;
   --display: 'Barlow Condensed', 'Plus Jakarta Sans', sans-serif;
-  --curve: cubic-bezier(0.2, 0.75, 0.18, 1);
+  --curve: cubic-bezier(0.22, 1, 0.36, 1);
+  scroll-behavior: smooth;
   font:
     500 clamp(14px, 1vw, 17px) / 1.4 'Plus Jakarta Sans',
     sans-serif;
@@ -75,8 +81,8 @@ img {
   object-fit: cover;
 }
 ::selection {
-  background: #ff4226;
-  color: #080808;
+  background: var(--red);
+  color: var(--cream);
 }
 :focus-visible {
   outline: 2px solid var(--ink);
@@ -209,7 +215,7 @@ html[dir='rtl'] .announcement-group {
 }
 .announcement-cta {
   background: var(--red);
-  color: #fff;
+  color: var(--cream);
   height: 100%;
   padding: 0 18px;
   font-size: 11px;
@@ -223,7 +229,7 @@ html[dir='rtl'] .announcement-cta {
   font-size: 12px;
 }
 .announcement-cta:hover {
-  background: #c3200c;
+  background: var(--red-dark);
 }
 @keyframes marquee {
   from { transform: translateX(0); }
@@ -246,7 +252,7 @@ header.site-header {
   position: sticky;
   top: 0;
   z-index: 20;
-  background: rgba(255, 255, 255, 0.96);
+  background: rgba(250, 246, 238, 0.96);
   backdrop-filter: blur(8px);
   margin-inline: calc(-1 * var(--edge));
   padding-inline: var(--edge);
@@ -284,7 +290,7 @@ header a {
   white-space: nowrap;
 }
 header .mark {
-  width: 44px;
+  width: 50px;
   height: auto;
   transition: transform 0.35s var(--curve);
 }
@@ -510,8 +516,8 @@ main {
   gap: var(--gutter);
   margin-top: var(--column);
   padding: var(--edge);
-  background: #10100f;
-  color: #f7f5ec;
+  background: var(--ink);
+  color: var(--cream);
 }
 .poster-type {
   display: flex;
@@ -667,7 +673,7 @@ footer > .row {
   gap: 0.35em;
 }
 .filters label:focus-within {
-  outline: 2px solid #1243dd;
+  outline: 2px solid #2e6be6;
 }
 .filters select {
   position: absolute;
@@ -1042,7 +1048,7 @@ dialog {
   background: var(--paper);
 }
 dialog::backdrop {
-  background: #08080878;
+  background: rgba(3, 9, 31, 0.56);
   animation: appear 0.28s var(--curve);
 }
 .drawer {
@@ -1267,7 +1273,7 @@ td {
     gap: 0.35rem;
   }
   header .mark {
-    width: 36px;
+    width: 42px;
   }
   header .search {
     width: 38px;

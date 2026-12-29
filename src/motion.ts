@@ -24,31 +24,17 @@ export function useStorefrontMotion(path: string) {
       if (intro.isConnected) intro.remove()
     }
 
-    const panelNw = intro.querySelector('.intro-panel--nw')
-    panelNw?.addEventListener('animationend', (e: Event) => {
-      if ((e as AnimationEvent).animationName === 'nerve-split-nw') cleanup()
-    })
+    const onEnd = (e: Event) => {
+      if ((e as AnimationEvent).animationName === 'nerve-backdrop-out') cleanup()
+    }
 
-    // Wait two painted frames so the intact solid-black NERVE mark is clearly visible first
-    window.requestAnimationFrame(() => {
-      window.requestAnimationFrame(() => {
-        if (!intro.isConnected) return
+    intro.addEventListener('animationend', onEnd)
+    const fallback = window.setTimeout(cleanup, 2500)
 
-        // Phase 1 (0–700ms): Hold intact black NERVE logo on pure white
-        // Phase 2 (700–1320ms): Ignite glowing thin orange diagonal crack across logo
-        window.setTimeout(() => {
-          if (!intro.isConnected) return
-          intro.classList.add('is-cracking')
-        }, 700)
-
-        // Phase 3 (1320–2440ms): Part the two halves diagonally NW / SE to reveal storefront
-        window.setTimeout(() => {
-          if (!intro.isConnected) return
-          intro.classList.add('is-splitting')
-          window.setTimeout(cleanup, 1320)
-        }, 1320)
-      })
-    })
+    return () => {
+      intro.removeEventListener('animationend', onEnd)
+      window.clearTimeout(fallback)
+    }
   }, [path])
 }
 
