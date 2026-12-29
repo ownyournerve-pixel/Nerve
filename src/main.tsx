@@ -14,6 +14,7 @@ import { MotionConfig, motion } from 'framer-motion'
 import { BrowserRouter, Link, Route, Routes, useLocation } from 'react-router-dom'
 import { About } from './about'
 import { categories, money, productName, type Product } from './collection'
+import { BlueSnow } from './components/BlueSnow'
 import { CommunityModal } from './components/CommunityModal'
 import { FitBuilder } from './components/FitBuilder'
 import { ScrollProgressBar, ToastBanner, type ToastState } from './components/MotionFX'
@@ -1005,12 +1006,19 @@ function Layout() {
 
       <CommunityModal open={communityOpen} onClose={() => setCommunityOpen(false)} />
 
+      <BlueSnow />
+
       <ToastBanner toast={toast} onDismiss={() => setToast(null)} />
     </Store.Provider>
   )
 }
 
-createRoot(document.getElementById('root')!).render(
+const container = document.getElementById('root')!
+const rootKey = '__nerveRoot'
+const rootContainer = container as HTMLElement & { [rootKey]?: ReturnType<typeof createRoot> }
+const root = rootContainer[rootKey] ?? (rootContainer[rootKey] = createRoot(container))
+
+root.render(
   <StrictMode>
     <MotionConfig reducedMotion="user">
       <LanguageProvider>
