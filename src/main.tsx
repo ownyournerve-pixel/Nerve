@@ -10,16 +10,17 @@ import {
   type ReactNode,
 } from 'react'
 import { createRoot } from 'react-dom/client'
-import { MotionConfig, motion } from 'framer-motion'
+import { AnimatePresence, MotionConfig, motion } from 'framer-motion'
 import { BrowserRouter, Link, Route, Routes, useLocation } from 'react-router-dom'
 import { About } from './about'
 import { categories, money, productName, type Product } from './collection'
 import { BlueSnow } from './components/BlueSnow'
 import { CommunityModal } from './components/CommunityModal'
 import { FitBuilder } from './components/FitBuilder'
-import { ScrollProgressBar, ToastBanner, type ToastState } from './components/MotionFX'
+import { PageTransition, ScrollProgressBar, ToastBanner, type ToastState } from './components/MotionFX'
 import { QuickViewModal } from './components/QuickViewModal'
 import { CatalogState, ShopifySetupNotice } from './components/ShopifySetup'
+import { SmoothScroll } from './components/SmoothScroll'
 import { Home, Lookbook } from './editorial'
 import { useDrawerMotion, useStorefrontMotion } from './motion'
 import {
@@ -38,6 +39,12 @@ import { isShopifyConfigured } from './shopify/config'
 import { availableSizes, findVariant, variantForSize } from './shopify/map'
 import type { ShopifyCart } from './shopify/types'
 import { Checkout, ProductPage, Shop } from './store'
+import {
+  computeHeaderGlass,
+  pickHeaderToneFromSamples,
+  toneFromBackground,
+  type HeaderTone,
+} from './utils/headerTone'
 import { LanguageProvider, useI18n } from './utils/i18n'
 import './styles.css'
 import './editorial.css'
@@ -487,7 +494,8 @@ function Information({ kind }: { kind: 'shipping' | 'sizes' }) {
 }
 
 function Layout() {
-  const { pathname } = useLocation()
+  const location = useLocation()
+  const { pathname } = location
   const { lang, toggleLang, t } = useI18n()
   const catalog = useCatalog()
 
@@ -505,15 +513,136 @@ function Layout() {
   const [communityOpen, setCommunityOpen] = useState(false)
   const [toast, setToast] = useState<ToastState>(null)
   const [bagPulse, setBagPulse] = useState(0)
-  const [scrolled, setScrolled] = useState(false)
+  const headerRef = useRef<HTMLElement>(null)
   const toastTimer = useRef<number | null>(null)
 
   useEffect(() => {
-    const onScroll = () => setScrolled(window.scrollY > 36)
-    onScroll()
-    window.addEventListener('scroll', onScroll, { passive: true })
-    return () => window.removeEventListener('scroll', onScroll)
-  }, [])
+    const applyTone = (header: HTMLElement, next: HeaderTone) => {
+      const dark = next === 'dark'
+      header.classList.toggle('is-on-dark', dark)
+      header.classList.toggle('is-on-light', !dark)
+    }
+
+    const sampleAt = (x: number, y: number): HeaderTone | null => {
+      const stack = document.elementsFromPoint(x, y)
+      for (const node of stack) {
+        if (!(node instanceof HTMLElement)) continue
+        if (
+          node === headerRef.current ||
+          headerRef.current?.contains(node) ||
+          node.classList.contains('blue-snow') ||
+          node.classList.contains('toast-host') ||
+          node.classList.contains('skip') ||
+          node.classList.contains('holiday-trim') ||
+          node.id === 'intro' ||
+          node.closest('dialog')
+        ) {
+          continue
+        }
+        const tagged = node.closest('[data-header-tone]')
+        if (tagged instanceof HTMLElement) {
+          const val = tagged.dataset.headerTone
+          if (val === 'dark' || val === 'light') return val
+        }
+        let cur: HTMLElement | null = node
+        while (cur && cur !== document.documentElement) {
+          const tone = toneFromBackground(window.getComputedStyle(cur).backgroundColor)
+          if (tone) return tone
+          cur = cur.parentElement
+        }
+      }
+      return null
+    }
+
+    let rafId = 0
+    let lastGlass = -1
+    let lastTone: HeaderTone | null = null
+    let pendingTone: HeaderTone | null = null
+    let toneTimer: number | null = null
+
+    const commitTone = (header: HTMLElement, next: HeaderTone) => {
+      if (next === lastTone) return
+      lastTone = next
+      applyTone(header, next)
+    }
+
+    const measure = () => {
+      rafId = 0
+      const header = headerRef.current
+      if (!header) return
+      const glass = computeHeaderGlass(window.scrollY, 0, 96)
+      if (glass !== lastGlass) {
+        lastGlass = glass
+        header.style.setProperty('--hdr-glass', String(glass))
+        header.dataset.glass = glass > 0.01 ? '1' : '0'
+      }
+
+      const rect = header.getBoundingClientRect()
+      const y = Math.max(0, Math.min(window.innerHeight - 1, Math.round(rect.top + rect.height / 2)))
+      const xs = [
+        Math.round(window.innerWidth * 0.16),
+        Math.round(window.innerWidth * 0.5),
+        Math.round(window.innerWidth * 0.84),
+      ]
+      const samples: HeaderTone[] = []
+      for (const x of xs) {
+        const s = sampleAt(x, y)
+        if (s) samples.push(s)
+      }
+      const next: HeaderTone =
+        samples.length > 0
+          ? pickHeaderToneFromSamples(samples)
+          : pathname === '/' && window.scrollY < 24
+            ? 'dark'
+            : 'light'
+
+      if (lastTone === null) {
+        commitTone(header, next)
+      } else if (next !== lastTone) {
+        // Brief dwell filter avoids flickering when skimming across thin borders or photo edges
+        if (pendingTone !== next) {
+          pendingTone = next
+          if (toneTimer) window.clearTimeout(toneTimer)
+          toneTimer = window.setTimeout(() => {
+            toneTimer = null
+            if (headerRef.current && pendingTone) {
+              commitTone(headerRef.current, pendingTone)
+            }
+          }, 48)
+        }
+      } else if (toneTimer) {
+        pendingTone = null
+        window.clearTimeout(toneTimer)
+        toneTimer = null
+      }
+    }
+
+    const schedule = () => {
+      if (rafId) return
+      rafId = window.requestAnimationFrame(measure)
+    }
+
+    if (headerRef.current) {
+      const initial: HeaderTone = pathname === '/' && window.scrollY < 24 ? 'dark' : 'light'
+      lastTone = initial
+      applyTone(headerRef.current, initial)
+      const initialGlass = computeHeaderGlass(window.scrollY, 0, 96)
+      lastGlass = initialGlass
+      headerRef.current.style.setProperty('--hdr-glass', String(initialGlass))
+      headerRef.current.dataset.glass = initialGlass > 0.01 ? '1' : '0'
+    }
+    schedule()
+    const settle = window.setTimeout(measure, 120)
+    window.addEventListener('scroll', schedule, { passive: true })
+    window.addEventListener('resize', schedule, { passive: true })
+    return () => {
+      if (rafId) window.cancelAnimationFrame(rafId)
+      if (toneTimer) window.clearTimeout(toneTimer)
+      window.clearTimeout(settle)
+      window.removeEventListener('scroll', schedule)
+      window.removeEventListener('resize', schedule)
+    }
+  }, [pathname])
 
   function showToast(message: string, actionLabel?: string, onAction?: () => void) {
     if (toastTimer.current) window.clearTimeout(toastTimer.current)
@@ -761,6 +890,7 @@ function Layout() {
         showToast,
       }}
     >
+      <SmoothScroll pathname={pathname} />
       <a className="skip" href="#main">
         {t('Skip to content', 'انتقل للمحتوى')}
       </a>
@@ -785,11 +915,8 @@ function Layout() {
       </div>
 
       <header
-        className={
-          'site-header' +
-          (isHome ? ' over-hero' : '') +
-          (scrolled ? ' is-scrolled' : '')
-        }
+        ref={headerRef}
+        className={'site-header' + (isHome ? ' over-hero is-on-dark' : ' is-on-light')}
       >
         <div className="header-left">
           <button
@@ -812,7 +939,8 @@ function Layout() {
         </div>
 
         <Link to="/" className="header-center" aria-label={t('NERVE home', 'الرئيسية — نيرف')}>
-          <img className="mark" src="/mark.svg" alt="NERVE" width="44" height="40" />
+          <img className="mark mark-dark" src="/mark.svg" alt="NERVE" width="44" height="40" />
+          <img className="mark mark-cream" src="/mark-cream.svg" alt="" aria-hidden="true" width="44" height="40" />
         </Link>
 
         <div className="header-right">
@@ -849,17 +977,21 @@ function Layout() {
       </header>
 
       <main id="main" tabIndex={-1}>
-        <Routes>
-          <Route path="/" element={<Home />} />
-          <Route path="/shop" element={<Shop />} />
-          <Route path="/shop/:category" element={<Shop />} />
-          <Route path="/product/:handle" element={<ProductPage />} />
-          <Route path="/wardrobe" element={<FitBuilder />} />
-          <Route path="/lookbook" element={<Lookbook />} />
-          <Route path="/about" element={<About />} />
-          <Route path="/checkout" element={<Checkout />} />
-          <Route path="*" element={<Home />} />
-        </Routes>
+        <AnimatePresence mode="wait" initial={false}>
+          <PageTransition key={pathname}>
+            <Routes location={location}>
+              <Route path="/" element={<Home />} />
+              <Route path="/shop" element={<Shop />} />
+              <Route path="/shop/:category" element={<Shop />} />
+              <Route path="/product/:handle" element={<ProductPage />} />
+              <Route path="/wardrobe" element={<FitBuilder />} />
+              <Route path="/lookbook" element={<Lookbook />} />
+              <Route path="/about" element={<About />} />
+              <Route path="/checkout" element={<Checkout />} />
+              <Route path="*" element={<Home />} />
+            </Routes>
+          </PageTransition>
+        </AnimatePresence>
       </main>
 
       <footer>
@@ -901,7 +1033,11 @@ function Layout() {
           <button
             type="button"
             className="arrow"
-            onClick={() => window.scrollTo({ top: 0, behavior: 'smooth' })}
+            onClick={() =>
+              window.__nerveLenis
+                ? window.__nerveLenis.scrollTo(0)
+                : window.scrollTo({ top: 0, behavior: 'smooth' })
+            }
           >
             {t('Top', 'أعلى')}
             <Icon name="up" />

@@ -16,8 +16,7 @@
   --red-dark: #8c0c18;
   --snow-blue: #6fa3f5;
   --display: 'Barlow Condensed', 'Plus Jakarta Sans', sans-serif;
-  --curve: cubic-bezier(0.22, 1, 0.36, 1);
-  scroll-behavior: smooth;
+  --curve: cubic-bezier(0.16, 1, 0.3, 1);
   font:
     500 clamp(14px, 1vw, 17px) / 1.4 'Plus Jakarta Sans',
     sans-serif;
@@ -205,6 +204,8 @@ html[dir='rtl'] .announcement {
   align-items: center;
   gap: 2.5rem;
   padding-inline-end: 2.5rem;
+  will-change: transform;
+  transform: translate3d(0, 0, 0);
   animation: marquee 28s linear infinite;
 }
 .announcement:hover .announcement-group {
@@ -232,12 +233,12 @@ html[dir='rtl'] .announcement-cta {
   background: var(--red-dark);
 }
 @keyframes marquee {
-  from { transform: translateX(0); }
-  to { transform: translateX(-100%); }
+  from { transform: translate3d(0, 0, 0); }
+  to { transform: translate3d(-100%, 0, 0); }
 }
 @keyframes marquee-rtl {
-  from { transform: translateX(0); }
-  to { transform: translateX(100%); }
+  from { transform: translate3d(0, 0, 0); }
+  to { transform: translate3d(100%, 0, 0); }
 }
 
 /* 3-zone header with centered NERVE mark */
@@ -307,7 +308,10 @@ header nav button .icon {
   border: 1px solid var(--rule);
   min-height: 32px !important;
   padding: 0 10px;
-  transition: border-color 0.2s, background 0.2s, color 0.2s;
+  transition:
+    border-color 0.28s var(--curve),
+    background 0.28s var(--curve),
+    color 0.28s var(--curve);
 }
 .lang-toggle:hover {
   border-color: var(--ink);

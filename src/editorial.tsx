@@ -61,6 +61,7 @@ export function Home() {
       <HeroParallax
         className="hero wide"
         ariaLabel={t('DROP 01 FW26/27', 'دروب 01 شتاء 26/27')}
+        dataHeaderTone="dark"
         background={
           <>
             <div className="hero-media hero-desktop">
@@ -110,7 +111,7 @@ export function Home() {
         </motion.div>
       </HeroParallax>
 
-      <div className="ticker wide" aria-hidden="true">
+      <div className="ticker wide" aria-hidden="true" data-header-tone="dark">
         <div className="ticker-track">
           {[0, 1].map((dup) => (
             <div key={dup} className="ticker-group">
@@ -131,9 +132,9 @@ export function Home() {
           ))}
         </div>
       </div>
-      <div className="holiday-trim wide" aria-hidden="true" />
+      <div className="holiday-trim wide" aria-hidden="true" data-header-tone="dark" />
 
-      <div className="proof-strip wide" aria-label={t('Store highlights', 'مميزات المتجر')}>
+      <div className="proof-strip wide" aria-label={t('Store highlights', 'مميزات المتجر')} data-header-tone="light">
         <div>
           <strong className="tabular">{t('27', '27')}</strong>
           <span>{t('Governorates · Bosta & Mylerz', 'محافظة · بوسطة ومايلرز')}</span>
@@ -256,7 +257,7 @@ export function Home() {
             return (
               <Reveal key={cat.id} delay={idx * 0.06}>
                 <Link to={'/shop/' + cat.id} className="cat-card">
-                  <div className="cat-media">
+                  <div className="cat-media" data-header-tone="dark">
                     <Photo frame={cat.frame} sizes="(max-width:740px) 48vw, 25vw" />
                     <div className="cat-scrim" aria-hidden="true" />
                     <div className="cat-label">
@@ -279,8 +280,8 @@ export function Home() {
         <FitRoomPromoBand />
       </Reveal>
 
-      <section className="capsules wide has-holiday-trim" id="capsules">
-        <div className="holiday-trim" aria-hidden="true" />
+      <section className="capsules wide has-holiday-trim" id="capsules" data-header-tone="dark">
+        <div className="holiday-trim" aria-hidden="true" data-header-tone="dark" />
         <Reveal>
           <div className="capsules-head row">
             <div>
@@ -374,7 +375,7 @@ export function Home() {
         </AnimatePresence>
       </section>
 
-      <section className="community wide" id="community">
+      <section className="community wide" id="community" data-header-tone="light">
         <div className="community-inner">
           <Reveal className="community-brand">
             <img src="/mark-holiday.svg" alt="NERVE" width="68" height="77" className="community-mark-holiday" />

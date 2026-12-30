@@ -1,7 +1,7 @@
 import { useLayoutEffect, type RefObject } from 'react'
 import { animate, stagger, type AnimationPlaybackControls } from 'framer-motion'
 
-const ease = [0.2, 0.75, 0.18, 1] as const
+const ease = [0.16, 1, 0.3, 1] as const
 const reduced = window.matchMedia('(prefers-reduced-motion: reduce)')
 
 let introStarted = false
@@ -52,15 +52,15 @@ export function useDrawerMotion(
         : placement === 'center'
           ? { opacity: [0, 1], transform: ['translateY(14px) scale(0.98)', 'translateY(0px) scale(1)'] }
           : { transform: [isRtl ? 'translateX(-100%)' : 'translateX(100%)', 'translateX(0%)'] }
-    const slide = animate(dialog, keyframes, { duration: 0.28, ease })
+    const slide = animate(dialog, keyframes, { duration: 0.38, ease })
     const items = dialog.querySelectorAll(
       '.drawer-title, .menu a, .drawer > input, .bag-lines .line, .subtotal > *',
     )
     const contentAnim: AnimationPlaybackControls | undefined = items.length
       ? animate(
           Array.from(items).slice(0, 8),
-          { opacity: [0, 1], transform: ['translateY(6px)', 'translateY(0px)'] },
-          { duration: 0.24, delay: stagger(0.025, { startDelay: 0.04 }), ease },
+          { opacity: [0, 1], transform: ['translateY(8px)', 'translateY(0px)'] },
+          { duration: 0.32, delay: stagger(0.03, { startDelay: 0.05 }), ease },
         )
       : undefined
     return () => {

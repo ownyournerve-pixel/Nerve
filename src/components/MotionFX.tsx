@@ -1,22 +1,40 @@
 import { useRef, type ReactNode } from 'react'
 import { AnimatePresence, motion, useScroll, useSpring, useTransform } from 'framer-motion'
 
-export const EASE_EDITORIAL = [0.22, 1, 0.36, 1] as const
+export const EASE_EDITORIAL = [0.16, 1, 0.3, 1] as const
 
 export function ScrollProgressBar() {
   const { scrollYProgress } = useScroll()
   const scaleX = useSpring(scrollYProgress, {
-    stiffness: 260,
-    damping: 32,
-    restDelta: 0.001,
+    stiffness: 180,
+    damping: 30,
+    mass: 0.35,
+    restDelta: 0.0005,
   })
   return <motion.div className="scroll-progress" style={{ scaleX }} aria-hidden="true" />
+}
+
+export function PageTransition({
+  children,
+}: {
+  children: ReactNode
+}) {
+  return (
+    <motion.div
+      initial={{ opacity: 0, y: 10 }}
+      animate={{ opacity: 1, y: 0 }}
+      exit={{ opacity: 0, y: -6 }}
+      transition={{ duration: 0.32, ease: EASE_EDITORIAL }}
+    >
+      {children}
+    </motion.div>
+  )
 }
 
 export function Reveal({
   children,
   delay = 0,
-  y = 22,
+  y = 18,
   className,
 }: {
   children: ReactNode
@@ -29,8 +47,8 @@ export function Reveal({
       className={className}
       initial={{ opacity: 0, y }}
       whileInView={{ opacity: 1, y: 0 }}
-      viewport={{ once: true, amount: 0.14 }}
-      transition={{ duration: 0.58, delay, ease: EASE_EDITORIAL }}
+      viewport={{ once: true, amount: 0.1 }}
+      transition={{ duration: 0.68, delay, ease: EASE_EDITORIAL }}
     >
       {children}
     </motion.div>
@@ -42,24 +60,32 @@ export function HeroParallax({
   children,
   className = '',
   ariaLabel,
+  dataHeaderTone,
 }: {
   background: ReactNode
   children: ReactNode
   className?: string
   ariaLabel: string
+  dataHeaderTone?: 'dark' | 'light'
 }) {
   const ref = useRef<HTMLElement>(null)
   const { scrollYProgress } = useScroll({
     target: ref,
     offset: ['start start', 'end start'],
   })
-  const mediaY = useTransform(scrollYProgress, [0, 1], ['0%', '14%'])
-  const mediaScale = useTransform(scrollYProgress, [0, 1], [1, 1.07])
-  const contentY = useTransform(scrollYProgress, [0, 1], ['0%', '-10%'])
-  const contentOpacity = useTransform(scrollYProgress, [0, 0.85], [1, 0.25])
+  const smoothProgress = useSpring(scrollYProgress, {
+    stiffness: 180,
+    damping: 28,
+    mass: 0.35,
+    restDelta: 0.0005,
+  })
+  const mediaY = useTransform(smoothProgress, [0, 1], ['0%', '14%'])
+  const mediaScale = useTransform(smoothProgress, [0, 1], [1, 1.07])
+  const contentY = useTransform(smoothProgress, [0, 1], ['0%', '-10%'])
+  const contentOpacity = useTransform(smoothProgress, [0, 0.85], [1, 0.25])
 
   return (
-    <section ref={ref} className={className} aria-label={ariaLabel}>
+    <section ref={ref} className={className} aria-label={ariaLabel} data-header-tone={dataHeaderTone}>
       <motion.div
         className="hero-parallax-media"
         style={{ y: mediaY, scale: mediaScale }}

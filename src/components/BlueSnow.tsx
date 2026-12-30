@@ -109,9 +109,9 @@ export function BlueSnow() {
     const draw = (now: number) => {
       rafId = window.requestAnimationFrame(draw)
       if (paused) return
-      const dt = Math.min((now - lastTime) / 16.667, 2.5)
+      const dt = Math.min((now - lastTime) / 16.667, 2)
       lastTime = now
-      time += 0.012 * dt
+      time += 0.011 * dt
       ctx.clearRect(0, 0, width, height)
 
       for (let i = 0; i < flakes.length; i++) {
@@ -126,8 +126,8 @@ export function BlueSnow() {
         if (f.x < -24) f.x = width + 20
         if (f.x > width + 24) f.x = -20
 
-        const px = Math.round(f.x * dpr) / dpr
-        const py = Math.round(f.y * dpr) / dpr
+        const px = f.x
+        const py = f.y
         const s = f.size
         ctx.fillStyle = f.fillStyle
 
