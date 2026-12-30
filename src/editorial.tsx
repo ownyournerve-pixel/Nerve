@@ -48,11 +48,11 @@ export function Home() {
     dropItems[0]
 
   const tickerText = [
-    'DROP 01 · FW26/27',
+    t('HOLIDAY EDITION · FW26/27', 'إصدار الكريسماس · شتاء 26/27'),
     t('FROM CAIRO STREETS', 'من شوارع القاهرة'),
-    t('PAY BY CARD OR INSTAPAY AT CHECKOUT', 'ادفع كارت أو إنستاباي عند الدفع'),
+    t('CHRISTMAS DROP · 10% OFF WITH NERVE10', 'خصم الكريسماس 10% بكود NERVE10'),
+    t('GIFT-READY ORDERS · 27 GOVERNORATES', 'طلبات جاهزة للهدايا · 27 محافظة'),
     t('OPEN & INSPECT BEFORE PAYING', 'افتح وعاين قبل الاستلام'),
-    t('27 GOVERNORATES · BOSTA & MYLERZ', '27 محافظة · بوسطة ومايلرز'),
     t('CODE: NERVE10 · DROP10 AT CHECKOUT', 'كود: NERVE10 · DROP10 عند الدفع'),
   ]
 
@@ -73,11 +73,11 @@ export function Home() {
         }
       >
         <motion.img
-          src="/mark.svg"
+          src="/mark-holiday.svg"
           alt="NERVE"
-          width="92"
-          height="84"
-          className="hero-mark"
+          width="160"
+          height="182"
+          className="hero-mark hero-mark-holiday"
           initial={{ opacity: 0, scale: 0.88 }}
           animate={{ opacity: 1, scale: 1 }}
           transition={{ duration: 0.55, ease: EASE_EDITORIAL }}
@@ -88,7 +88,7 @@ export function Home() {
           animate={{ opacity: 1, y: 0 }}
           transition={{ duration: 0.5, delay: 0.08, ease: EASE_EDITORIAL }}
         >
-          DROP 01 · FW26/27
+          {t('HOLIDAY EDITION · DROP 01 · FW26/27', 'إصدار الكريسماس · دروب 01 · FW26/27')}
         </motion.p>
         <motion.h1
           initial={{ opacity: 0, y: 18 }}
@@ -117,13 +117,21 @@ export function Home() {
               {tickerText.map((item, i) => (
                 <span key={dup + '-' + i}>
                   {item}
-                  <i className="ticker-dot" />
+                  <svg className="ticker-flake" viewBox="0 0 11 11" fill="currentColor" shapeRendering="crispEdges">
+                    <rect x="5" y="0" width="1" height="11" />
+                    <rect x="0" y="5" width="11" height="1" />
+                    <rect x="2" y="2" width="1" height="1" />
+                    <rect x="8" y="2" width="1" height="1" />
+                    <rect x="2" y="8" width="1" height="1" />
+                    <rect x="8" y="8" width="1" height="1" />
+                  </svg>
                 </span>
               ))}
             </div>
           ))}
         </div>
       </div>
+      <div className="holiday-trim wide" aria-hidden="true" />
 
       <div className="proof-strip wide" aria-label={t('Store highlights', 'مميزات المتجر')}>
         <div>
@@ -271,7 +279,8 @@ export function Home() {
         <FitRoomPromoBand />
       </Reveal>
 
-      <section className="capsules wide" id="capsules">
+      <section className="capsules wide has-holiday-trim" id="capsules">
+        <div className="holiday-trim" aria-hidden="true" />
         <Reveal>
           <div className="capsules-head row">
             <div>
@@ -368,13 +377,13 @@ export function Home() {
       <section className="community wide" id="community">
         <div className="community-inner">
           <Reveal className="community-brand">
-            <img src="/mark.svg" alt="NERVE" width="60" height="54" className="community-mark" />
-            <p className="section-kicker">{t('NERVE Community · Egypt', 'مجتمع نيرف · مصر')}</p>
-            <h2>{t('First drop access. Screenshot your code.', 'أولوية الوصول للدروب. صوّر الكود.')}</h2>
+            <img src="/mark-holiday.svg" alt="NERVE" width="68" height="77" className="community-mark-holiday" />
+            <p className="section-kicker">{t('Holiday Gift Pass · Egypt', 'بطاقة هدية الكريسماس · مصر')}</p>
+            <h2>{t('Season gifting. Screenshot your code.', 'موسم الهدايا. صوّر كود الكريسماس.')}</h2>
             <p className="community-lead">
               {t(
-                'Direct Cairo dispatch with Bosta & Mylerz, open-and-inspect COD across all 27 governorates, and 10% off with the Drop 01 code at checkout.',
-                'شحن مباشر من القاهرة مع بوسطة ومايلرز، معاينة الشحنة قبل الدفع في الـ 27 محافظة، وخصم 10% بكود دروب 01 عند الدفع.',
+                'Direct Cairo dispatch with Bosta & Mylerz, open-and-inspect COD across all 27 governorates, and 10% off your holiday order at checkout.',
+                'شحن مباشر من القاهرة مع بوسطة ومايلرز، معاينة الشحنة قبل الدفع في الـ 27 محافظة، وخصم 10% على طلب الكريسماس عند الدفع.',
               )}
             </p>
             <motion.button
@@ -383,7 +392,7 @@ export function Home() {
               whileTap={{ scale: 0.97 }}
               onClick={openCommunity}
             >
-              {t('YOUR CODE. SCREENSHOT IT NOW', 'كودك جاهز. اعمله سكرين شوت دلوقتي')}
+              {t('CLAIM HOLIDAY 10% CODE', 'احصل على كود الكريسماس 10%')}
               <Icon name="upRight" />
             </motion.button>
           </Reveal>

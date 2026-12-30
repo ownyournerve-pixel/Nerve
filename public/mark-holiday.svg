@@ -1,0 +1,77 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="48 -190 1250 1085" fill="none">
+  <defs>
+    <linearGradient id="hatVelvet" x1="-110" y1="-210" x2="140" y2="30" gradientUnits="userSpaceOnUse">
+      <stop offset="0%" stop-color="#dc283b" />
+      <stop offset="52%" stop-color="#b10f1e" />
+      <stop offset="100%" stop-color="#760813" />
+    </linearGradient>
+    <linearGradient id="hatFold" x1="20" y1="-160" x2="210" y2="40" gradientUnits="userSpaceOnUse">
+      <stop offset="0%" stop-color="#8c0c18" />
+      <stop offset="100%" stop-color="#56050d" />
+    </linearGradient>
+    <linearGradient id="furCream" x1="-130" y1="-40" x2="130" y2="55" gradientUnits="userSpaceOnUse">
+      <stop offset="0%" stop-color="#fffdf8" />
+      <stop offset="70%" stop-color="#f5eedc" />
+      <stop offset="100%" stop-color="#dfd2b8" />
+    </linearGradient>
+  </defs>
+
+  <!-- Official NERVE N mark in warm cream -->
+  <g fill="#f5eedc">
+    <path d="M67 873 L255 625 L178 682 L361 211 L590 361 L538 444 L416 364 L348 592 Q338 626 312 648 Z" />
+    <path d="M933 87 L745 335 L822 278 L639 749 L410 599 L462 516 L584 596 L652 368 Q662 334 688 312 Z" />
+  </g>
+
+  <!-- Larger jaunty Santa hat — top-right corner of N tucks deeply inside the brim -->
+  <g transform="translate(866, 174) rotate(36) scale(1.56)">
+    <!-- Soft recessed contact shadow where the N slips inside the hat -->
+    <path
+      d="M-86 14 Q0 46 86 14 L76 34 Q0 58 -76 34 Z"
+      fill="rgba(3,9,31,0.46)"
+    />
+
+    <!-- Drooping tail falling off the right side -->
+    <path
+      d="M18 -148 C92 -136 146 -68 158 18 C162 46 160 72 152 94 L106 80 C106 30 88 -26 42 -66 C26 -80 8 -90 -10 -96 Z"
+      fill="url(#hatFold)"
+    />
+
+    <!-- Velvet crimson dome -->
+    <path
+      d="M-86 -10 C-68 -106 -16 -164 48 -154 C96 -146 132 -98 148 -12 C108 -58 64 -70 22 -42 C52 -20 76 16 90 12 L-86 -10 Z"
+      fill="url(#hatVelvet)"
+    />
+    <path
+      d="M-86 -10 C-66 -98 -18 -154 44 -146 C86 -140 122 -94 134 -14 L92 14 L-86 -10 Z"
+      fill="url(#hatVelvet)"
+    />
+
+    <!-- Subtle velvet sheen -->
+    <path
+      d="M-54 -40 C-38 -104 4 -138 48 -134 C68 -132 88 -120 104 -102 C74 -114 44 -112 18 -96 C-12 -78 -34 -48 -46 -18 Z"
+      fill="#f2606e"
+      opacity="0.3"
+    />
+
+    <!-- Plush cream fur cuff hugging firmly around the upper right arm of the N -->
+    <g fill="url(#furCream)">
+      <ellipse cx="0" cy="4" rx="98" ry="26" />
+      <circle cx="-74" cy="4" r="24" />
+      <circle cx="-42" cy="-2" r="26" />
+      <circle cx="-6" cy="-4" r="28" />
+      <circle cx="32" cy="-2" r="27" />
+      <circle cx="68" cy="4" r="25" />
+      <circle cx="88" cy="10" r="21" />
+    </g>
+    <path
+      d="M-92 14 Q0 42 96 18 Q84 36 0 36 Q-84 36 -92 14 Z"
+      fill="#cec0a2"
+      opacity="0.58"
+    />
+
+    <!-- Plush cream pom-pom at tip of tail -->
+    <circle cx="144" cy="104" r="37" fill="#d5c6aa" />
+    <circle cx="140" cy="99" r="35" fill="url(#furCream)" />
+    <circle cx="129" cy="87" r="13" fill="#ffffff" opacity="0.6" />
+  </g>
+</svg>

@@ -732,8 +732,8 @@ function Layout() {
   const close = () => setDrawer(null)
 
   const announcements = [
+    t('HOLIDAY EDITION · 10% OFF WITH NERVE10', 'إصدار الكريسماس · خصم 10% بكود NERVE10'),
     t('PAY BY CARD OR INSTAPAY AT SHOPIFY CHECKOUT', 'ادفع كارت أو إنستاباي عند الدفع على Shopify'),
-    t('SHIPPING CALCULATED AT CHECKOUT', 'الشحن بيتحسب عند الدفع'),
     t('OPEN & INSPECT BEFORE PAYING (COD)', 'افتح وعاين الشحنة قبل الدفع'),
     t('27 GOVERNORATES · BOSTA / MYLERZ (1–4 DAYS)', '27 محافظة · بوسطة / مايلرز (1–4 أيام)'),
   ]
@@ -780,7 +780,7 @@ function Layout() {
           className="announcement-cta"
           onClick={() => setCommunityOpen(true)}
         >
-          {t('Get 10% Code', 'كود خصم 10%')}
+          {t('Holiday 10% Code', 'كود الكريسماس 10%')}
         </button>
       </div>
 

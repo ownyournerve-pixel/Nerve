@@ -62,19 +62,19 @@ export function CommunityModal({
     >
       <div className="modal-shell">
         <div className="drawer-title row">
-          <h2 id="community-modal-title">{t('Drop 01 Code', 'كود خصم دروب 01')}</h2>
+          <h2 id="community-modal-title">{t('Holiday Gift Pass', 'بطاقة هدية الكريسماس')}</h2>
           <button type="button" aria-label={t('Close', 'إغلاق')} onClick={onClose}>
             <Icon name="close" />
           </button>
         </div>
 
-        <div className="promo-card">
+        <div className="promo-card promo-card-holiday">
           <div className="promo-card-head row">
-            <img src="/mark.svg" alt="NERVE" width="44" height="40" className="promo-mark" />
-            <span>DROP 01 · FW26/27</span>
+            <img src="/mark-holiday.svg" alt="NERVE" width="54" height="61" className="promo-mark promo-mark-holiday" />
+            <span>{t('HOLIDAY EDIT · FW26/27', 'إصدار الكريسماس · FW26/27')}</span>
           </div>
           <p className="promo-card-sub">
-            {t('From Cairo Streets — Screenshot & Save 10%', 'من شوارع القاهرة — اعمل سكرين شوت ووفر 10%')}
+            {t('From Cairo Streets — Christmas Gift Edition · 10% Off', 'من شوارع القاهرة — هدية الكريسماس · خصم 10%')}
           </p>
           <div className="promo-code-display" aria-live="polite">
             <strong>{selected}</strong>

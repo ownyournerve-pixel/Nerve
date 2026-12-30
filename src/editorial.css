@@ -869,6 +869,10 @@ html[dir='rtl'] .notes-spread blockquote {
   height: auto;
   filter: brightness(0) invert(95%) sepia(14%) saturate(360%) hue-rotate(340deg) brightness(102%) contrast(94%);
 }
+.hero-mark-holiday {
+  width: clamp(110px, 14vw, 186px);
+  filter: drop-shadow(0 12px 28px rgba(3, 9, 31, 0.55));
+}
 .hero-kicker {
   font-family: var(--display);
   font-size: clamp(18px, 1.8vw, 26px);
@@ -1400,6 +1404,22 @@ dialog.quick-view-modal {
   width: 38px;
   height: auto;
   filter: brightness(0) invert(95%) sepia(14%) saturate(360%) hue-rotate(340deg) brightness(102%) contrast(94%);
+}
+.promo-mark-holiday {
+  width: 54px;
+  filter: none;
+}
+.promo-card-holiday {
+  position: relative;
+  overflow: hidden;
+  padding-top: 32px;
+}
+.promo-card-holiday::before {
+  content: '';
+  position: absolute;
+  inset: 0 0 auto;
+  height: 16px;
+  background: #03091f url('/holiday-trim.svg') repeat-x left center / 96px 16px;
 }
 .promo-card-sub {
   color: #cdd6ec;
@@ -2936,6 +2956,35 @@ html[dir='rtl'] .gallery-thumb-label {
   .blue-snow {
     display: none;
   }
+}
+
+/* Fair-Isle winter pixel snowflake trim & festive accents */
+.holiday-trim {
+  height: 16px;
+  background: #03091f url('/holiday-trim.svg') repeat-x left center / 96px 16px;
+  border-top: 1px solid var(--navy-rule);
+  border-bottom: 1px solid var(--navy-rule);
+}
+.capsules.has-holiday-trim {
+  padding-top: 0;
+}
+.capsules.has-holiday-trim > .holiday-trim {
+  margin: 0 calc(-1 * var(--edge)) clamp(32px, 4.4vw, 68px);
+  border-top: 0;
+}
+.ticker-flake {
+  width: 11px;
+  height: 11px;
+  flex: none;
+  color: var(--snow-blue);
+}
+.community-mark-holiday {
+  width: 68px;
+  height: auto;
+  margin-bottom: 1rem;
+  border-radius: 6px;
+  background: var(--ink);
+  padding: 6px 8px;
 }
 .fit-piece-link:hover {
   text-decoration: underline;
